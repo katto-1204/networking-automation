@@ -1,0 +1,30 @@
+# Progress log
+
+13 December 2026, Singapore time
+
+| Phase | Status | Evidence and decision |
+| --- | --- | --- |
+| 0. Inspect environment | PASS | Inspected the rubric, Windows, disks, virtualization, installed software, and accessible file candidates. |
+| 1. Storage, RAM, virtualization | BLOCKED | About 10.10 GiB free on C:, no partition on TEAM, limited free memory, and nested AMD-V unavailable to VirtualBox. |
+| 2. Locate authorized components | BLOCKED | Windows client bundle is present. VM media and Cisco files authorized for EVE-NG remain outstanding. Project dependencies installed. |
+| 3–6. EVE-NG, images, topology, SSH | BLOCKED | No EVE-NG guest registered or reachable. Prepared XML candidate, topology diagrams, inventory, and IOS baseline templates. |
+| 7–12. Application | PASS | Python 3.12 environment, modular CLI and API, React console, protected inventory, and pinned packages built. |
+| 13–15. Application verification | PASS | Local checks and independent job tests completed. |
+| 13–15. Live integration and timing | BLOCKED | Hardware and image access are pending. |
+| 16. Source and documentation | PASS | Source, topology plan, test evidence, technical report, and demonstration guide available. |
+| 16. Working EVE export and live demonstration | BLOCKED | Requires the three-node lab. |
+
+## Command record
+
+- Checked the supplied PDF with pdftoppm and read each rendered page. Read the request separately from the PDF.
+- Used Get-CimInstance for operating system, hypervisor, firmware, optional features, and Win32_DeviceGuard. Used Get-Disk, Get-Partition, Get-Volume, Get-BitLockerVolume, Get-NetIPAddress, Get-NetTCPConnection, and Get-Process to check hardware and host state.
+- Ran VBoxManage --version, list vms, list runningvms, list hostinfo, list hostonlyifs, list dhcpservers, and showvminfo for the inaccessible VM. Sandbox checks initially returned E_ACCESSDENIED. Read-only host checks worked outside the sandbox. The inaccessible VM's individual query remained denied.
+- Ran rg --files against accessible C: with targeted ISO, OVA, WinSCP, QCOW2, refplat and UNL patterns. Checked Downloads with Get-ChildItem, Get-FileHash, and Get-AuthenticodeSignature. The Windows client bundle was unsigned and its SHA-256 was 111EEE7A4F892F7710E62A8124B528344B39AA864302C0A44C28D072A8FD8166. No publisher hash for this specific file was established.
+- Ran py -0p, uv python list --only-installed, the discovered Python 3.12 executable with --version and -m pip --version, node --version, npm.cmd --version, git --version, wsl -l -v, and ssh -V. An initial workspace-local uv Python installation access attempt failed on sandbox DNS. The existing 3.12 executable worked when invoked directly.
+- Initialized local Git with git init -b main. Used uv venv, uv pip compile, uv pip sync, and uv pip check, then exercised setup.ps1 and its standard Python and npm dependency workflow. Ran npm.cmd install --no-audit --no-fund to create the initial lock file.
+- Ran Python compileall, import checks, scripts/bootstrap.py, scripts/probe.py, main.py devices list, main.py --help, and pytest. Validated the XML candidate with ElementTree. Rendered the PNG from the SVG in Edge.
+- Ran npm.cmd run lint, npm.cmd run build, and npm.cmd test. Exercised PowerShell start and stop scripts and verified service URLs. See test-results.md for release evidence.
+
+## Resume
+
+Resolve storage and nested virtualization on the current host with the required approvals, or use a lecturer-approved VirtualBox host that already meets the requirements. Acquire the approved CE installer and EVE-NG-authorized IOSv and IOSvL2 images. Then import, boot, validate SSH, run the opt-in live tests, export the working lab, and rehearse the demonstration.

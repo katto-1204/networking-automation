@@ -1,0 +1,14 @@
+# Installation
+
+1. Start in the repository root. Run Windows PowerShell with scripts/setup.ps1, using a process-only execution policy flag if the profile requires it. Supply -Python312 with an interpreter path if the script cannot locate version 3.12.
+2. Confirm the script installs the Python pin file and npm lock file, initializes SQLite, seeds the local inventory, and creates the operator key.
+3. If starting from placeholders, run the virtual environment Python executable with scripts/bootstrap.py to create unique secrets and console inputs in .state/bootstrap. Configure each device from its virtual console. Keep those generated files private.
+4. On a host meeting the storage, RAM, and nested virtualization checks, import the approved CE OVA into a new VirtualBox VM. Map its primary NIC to the host-only segment. Allocate 4 vCPUs and initially 6 GB of RAM. Enable nested AMD-V in the VM processor settings. If the instructor approves the CE ISO workflow, create a new Ubuntu 64-bit VM with a 60 GB dynamic disk and install from the ISO. Verify the vendor's published hash when available.
+5. Assign 192.168.56.10/24 to the EVE management interface only after checking for duplicates. Confirm that the corresponding interface backs pnet0. An extra NAT adapter may be used for installation or updates when needed. Keep the management adapter host-only.
+6. Confirm EVE web and SSH access, then check ip addr, ip route, lscpu, /dev/kvm, and the version-specific EVE services on the guest. An actual IOSv boot is the final compatibility check.
+7. Import the authorized image files using the applicable version folders under /opt/unetlab/addons/qemu. Both IOSv routers use the same base image through separate nodes. Rename each deployed disk to virtioa.qcow2, verify SHA-256 from both ends of the transfer, and run the EVE fixpermissions wrapper. Follow the template and folder naming in the vendor instructions. [EVE-NG Cisco vIOS import guide](https://www.eve-ng.net/index.php/documentation/howtos/howto-add-cisco-vios-from-virl/)
+8. Confirm both templates appear and each image boots independently. Create or import the candidate lab with the exact image folder names. Compare interface names and mapping before applying the baseline configuration.
+9. Obtain each Cisco SSH public host key and fingerprint via the local console or a trusted lab administrator. Scan the corresponding SSH host key on Windows and compare its fingerprint through the trusted channel. After the comparison, append the matching key line to the repository's ignored known_hosts file. Keep strict checking enabled. Test the same host and key independently with Windows OpenSSH, then test with the CLI.
+10. Run scripts/start.ps1 and use the operator key in .api-token. Have the application reachable only from the local host. Run live tests only after the devices pass the setup checks.
+
+An actual imported-and-exported lab is a separate deliverable from topology.candidate.unl.

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+  <title>Automated Network Management — proposed EVE-NG topology</title>
+  <desc>Host and EVE connect to Cloud0. R1, R2 and SW1 connect over separate management and lab interfaces.</desc>
+  <rect width="1200" height="675" fill="#f6f8fc"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#192237">
+    <text x="46" y="56" font-size="32" font-weight="700">Automated Network Management</text>
+    <text x="48" y="87" font-size="18" fill="#52637b">Planned EVE-NG lab · interface mappings require console verification</text>
+  </g>
+  <g fill="none" stroke="#466caa" stroke-width="3">
+    <path d="M285 177H445M755 177H915"/>
+    <path d="M600 225V267H220V360M600 267V360M600 267H980V360"/>
+  </g>
+  <g fill="none" stroke="#34766a" stroke-width="3" stroke-dasharray="9 5">
+    <path d="M220 455V509H585V455"/>
+    <path d="M615 455V509H980V455"/>
+    <path d="M205 455V573H995V455"/>
+  </g>
+  <g fill="white" stroke="#b7c6dc" stroke-width="2">
+    <rect x="45" y="130" width="240" height="94" rx="12"/><rect x="445" y="130" width="310" height="95" rx="12"/>
+    <rect x="915" y="130" width="240" height="94" rx="12"/>
+    <rect x="85" y="360" width="270" height="95" rx="12"/><rect x="465" y="360" width="270" height="95" rx="12"/>
+    <rect x="845" y="360" width="270" height="95" rx="12"/>
+  </g>
+  <g text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" fill="#192237">
+    <g font-size="23" font-weight="700"><text x="165" y="169">Windows host</text><text x="600" y="169">Cloud0 · pnet0</text>
+      <text x="1035" y="169">EVE-NG CE</text><text x="220" y="400">R1 · IOSv</text><text x="600" y="400">R2 · IOSv</text>
+      <text x="980" y="400">SW1 · IOSvL2</text></g>
+    <g font-size="17" fill="#455873"><text x="165" y="199">192.168.56.1/24</text><text x="600" y="199">192.168.56.0/24 · host-only</text>
+      <text x="1035" y="199">192.168.56.10/24</text><text x="220" y="431">192.168.56.21/24</text><text x="600" y="431">192.168.56.22/24</text>
+      <text x="980" y="431">192.168.56.23/24 · VLAN 100</text></g>
+    <g font-size="16" fill="#315282"><text x="266" y="321">Gi0/0</text><text x="646" y="321">Gi0/0</text><text x="1026" y="321">Gi0/0</text></g>
+    <g font-size="16" fill="#28574f"><text x="410" y="535">R1 Gi0/1 ↔ R2 Gi0/1 · 10.0.12.0/30</text>
+      <text x="790" y="535">R2 Gi0/2 ↔ SW1 Gi0/2</text><text x="600" y="599">R1 Gi0/2 ↔ SW1 Gi0/1</text></g>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#455873">
+    <path d="M48 635h40" stroke="#466caa" stroke-width="3"/><text x="98" y="640">Management</text>
+    <path d="M245 635h40" stroke="#34766a" stroke-width="3" stroke-dasharray="9 5"/><text x="296" y="640">Lab data links</text>
+  </g>
+</svg>

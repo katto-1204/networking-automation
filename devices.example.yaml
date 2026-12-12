@@ -1,0 +1,28 @@
+devices:
+  - name: R1
+    role: router
+    device_type: cisco_ios
+    host: 192.168.56.21
+    username: netadmin
+    password: REPLACE_ME
+    secret: REPLACE_ME
+    management_interface: GigabitEthernet0/0
+    lab_interfaces: [GigabitEthernet0/1, GigabitEthernet0/2]
+  - name: R2
+    role: router
+    device_type: cisco_ios
+    host: 192.168.56.22
+    username: netadmin
+    password: REPLACE_ME
+    secret: REPLACE_ME
+    management_interface: GigabitEthernet0/0
+    lab_interfaces: [GigabitEthernet0/1, GigabitEthernet0/2]
+  - name: SW1
+    role: switch
+    device_type: cisco_ios
+    host: 192.168.56.23
+    username: netadmin
+    password: REPLACE_ME
+    secret: REPLACE_ME
+    management_interface: Vlan100
+    management_vlan: 100

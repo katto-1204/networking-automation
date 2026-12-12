@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<lab name="Automated Network Management" version="1" author="" scripttimeout="300" lock="0">
+  <topology>
+    <nodes>
+      <node id="1" name="R1" type="qemu" template="vios" image="vios-15.9" ethernet="3" console="telnet" cpu="1" ram="1024" icon="Router.png" left="175" top="320" config="0">
+        <interface id="0" name="Gi0/0" type="ethernet" network_id="1" />
+        <interface id="1" name="Gi0/1" type="ethernet" network_id="2" />
+        <interface id="2" name="Gi0/2" type="ethernet" network_id="3" />
+      </node>
+      <node id="2" name="R2" type="qemu" template="vios" image="vios-15.9" ethernet="3" console="telnet" cpu="1" ram="1024" icon="Router.png" left="430" top="320" config="0">
+        <interface id="0" name="Gi0/0" type="ethernet" network_id="1" />
+        <interface id="1" name="Gi0/1" type="ethernet" network_id="2" />
+        <interface id="2" name="Gi0/2" type="ethernet" network_id="4" />
+      </node>
+      <node id="3" name="SW1" type="qemu" template="viosl2" image="viosl2-15.2" ethernet="4" console="telnet" cpu="1" ram="1024" icon="Switch.png" left="685" top="320" config="0">
+        <interface id="0" name="Gi0/0" type="ethernet" network_id="1" />
+        <interface id="1" name="Gi0/1" type="ethernet" network_id="3" />
+        <interface id="2" name="Gi0/2" type="ethernet" network_id="4" />
+      </node>
+    </nodes>
+    <networks>
+      <network id="1" type="pnet0" name="Cloud0" left="430" top="100" icon="Cloud.png" />
+      <network id="2" type="bridge" name="R1-R2" left="310" top="440" icon="Cloud.png" />
+      <network id="3" type="bridge" name="R1-SW1" left="410" top="540" icon="Cloud.png" />
+      <network id="4" type="bridge" name="R2-SW1" left="570" top="440" icon="Cloud.png" />
+    </networks>
+  </topology>
+</lab>

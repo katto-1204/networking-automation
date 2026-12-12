@@ -1,0 +1,29 @@
+configure terminal
+hostname R2
+no ip domain lookup
+ip domain name lab.example
+enable secret __ENABLE_SECRET__
+username netadmin privilege 15 secret __LOGIN_SECRET__
+interface GigabitEthernet0/0
+ description Cloud0 management
+ ip address 192.168.56.22 255.255.255.0
+ no shutdown
+exit
+interface GigabitEthernet0/1
+ description R1-R2 point to point
+ ip address 10.0.12.2 255.255.255.252
+ no shutdown
+exit
+interface GigabitEthernet0/2
+ description Isolated VLAN demo link
+ no ip address
+ shutdown
+exit
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+line vty 0 4
+ login local
+ transport input ssh
+exit
+end
+write memory
