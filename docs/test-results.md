@@ -18,3 +18,20 @@ Backend unit tests substitute a test SSH connection for isolated command workflo
 Run scripts/test.ps1 from Windows PowerShell to repeat the unit, type, lint, and build checks. With the local app running, add -Browser for Edge. Use -Live only on the dedicated lab after configuring verified SSH keys and checking that the reserved test resources are free. The temporary files used by the Windows test script live under .state/test-temp.
 
 [Local console screenshot](console-local.png)
+
+## Frontend redesign verification
+
+The original checks served as the baseline. The upgraded build passed TypeScript and ESLint, 19 backend tests, and 10 Edge browser tests. The five live Cisco tests remained gated by the unavailable lab.
+
+| Browser coverage | Evidence |
+| --- | --- |
+| App shell and responsive layout | Navigation, login, dark and light modes, and form interaction at 360 px |
+| Command palette, device inventory and help | Device search, role filters, card view, help search, onboarding step and resume |
+| Topology | Inspector, drag, persisted positions, zoom control and SVG download |
+| Workflow | Validation, undo, browser-local save/load, real API job polling, and a real failed SSH job taking the Failure path |
+| Interface reads | Actual API precondition and error output, plus an isolated IOS text fixture for port and description parsing |
+| Mutation and backup screens | Isolated API fixtures for command review, explicit apply confirmation, partial save result, sanitized diff and download |
+
+The local API answered requests during the tests. A repeat VirtualBox inspection showed nested hardware virtualization unavailable and 2,035 MiB of free host RAM. No VirtualBox guest was running, and EVE-NG and all three target SSH endpoints failed their TCP probes. The isolated successful UI fixtures do not establish Cisco connectivity or persistence.
+
+[Topology screenshot](redesign-topology.png) · [Automation screenshot](redesign-automation.png)

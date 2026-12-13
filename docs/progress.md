@@ -28,3 +28,11 @@
 ## Resume
 
 Resolve storage and nested virtualization on the current host with the required approvals, or use a lecturer-approved VirtualBox host that already meets the requirements. Acquire the approved CE installer and EVE-NG-authorized IOSv and IOSvL2 images. Then import, boot, validate SSH, run the opt-in live tests, export the working lab, and rehearse the demonstration.
+
+## Frontend redesign
+
+- Recorded the baseline with scripts/test.ps1 -Browser. The existing suite passed 19 backend checks and two Edge checks. Five live Cisco cases were skipped.
+- Ran scripts/probe.py against the planned EVE-NG and Cisco management endpoints. EVE-NG at .10 and the three device SSH ports at .21 through .23 were unavailable.
+- Installed the Geist and Geist Mono fonts and Sonner in the frontend. Rebuilt the navigation, inventory, topology, operation workspaces, automation builder, and help. The FastAPI and Netmiko behavior and Python CLI were retained.
+- Used the existing CRUD API for all submitted jobs. Workflow mutation steps request the existing preview token and await explicit confirmation. Browser storage holds topology positions, workflows, and tutorial preferences.
+- Browser verification identified a notification element occupying a grid cell. Moved notifications outside the shell, then reran the layout and interaction checks.

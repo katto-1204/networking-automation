@@ -28,6 +28,7 @@ Fresh installs copy devices.example.yaml to the ignored devices.yaml. Configure 
 - [Test results](docs/test-results.md)
 - [Ten-minute demonstration guide](docs/demonstration-guide.md)
 - [Usage](docs/user-guide.md) and [troubleshooting](docs/troubleshooting.md)
+- [Upgraded frontend guide](docs/frontend-upgrade.md)
 - [Planned topology SVG](eve-ng/topology.svg), [PNG](eve-ng/topology.png), and [candidate UNL](eve-ng/topology.candidate.unl)
 
 The candidate UNL describes the planned lab. Import, boot, and export it from EVE-NG to satisfy the working lab deliverable. The project records live integration as blocked until the three Cisco devices can boot and accept SSH.

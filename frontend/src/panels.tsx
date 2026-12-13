@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useQuery } from '@tanstack/react-query'
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
-import { Background, Controls, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react'
-import { Archive, Box, Check, Cloud, Copy, Laptop, Network, Router, Terminal, X } from 'lucide-react'
+import { Archive, Check, Copy, Terminal, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import '@xyflow/react/dist/style.css'
-import type { Requester } from './main'
+import type { Requester } from './api'
+import { errorFor } from './workflow'
+import { toast } from 'sonner'
 
 export type Device = {
   name: string
@@ -42,7 +42,7 @@ type DeviceResult = {
   after?: string
   duration_ms?: number
 }
-export type Backup = { id: string; device: string; type: string; updated: string; size: number; filename: string }
+export type Backup = { id: string; device: string; type: string; updated: string; size: number; filename: string; operation_id?: string; job?: string }
 type Catalog = { changes: Record<string, { roles: string[]; fields: string[] }>; reads: Record<string, { roles: string[]; command: string }> }
 
 export function DeviceState({ device }: { device: Device }) {
@@ -50,56 +50,9 @@ export function DeviceState({ device }: { device: Device }) {
   return <span className={'state ' + state}><i/>{state === 'unchecked' ? 'Unchecked' : state === 'reachable' ? 'Reachable' : 'Unreachable'}</span>
 }
 
-type MapNode = Node<{ title: string; detail: string; kind: string; device?: Device }, 'lab'>
-function NodeCard({ data }: NodeProps<MapNode>) {
-  const { title, detail, kind, device } = data
-  const Icon = { host: Laptop, vm: Box, cloud: Cloud, router: Router, switch: Network }[kind] ?? Network
-  return <div className="network-node">
-    <Handle type="target" position={Position.Top}/>
-    <span className={'node-icon ' + kind}><Icon size={17}/></span><span><b>{title}</b><small>{detail}</small></span>
-    {device && <span aria-label={device.connectivity ? device.connectivity.reachable ? 'Reachable' : 'Unreachable' : 'Unchecked'}
-      className={'map-status ' + (device.connectivity ? device.connectivity.reachable ? 'online' : 'offline' : '')}/>}
-    <Handle type="source" position={Position.Bottom}/>
-    <Handle type="source" id="right" position={Position.Right}/>
-    <Handle type="target" id="left" position={Position.Left}/>
-  </div>
-}
-
-const nodeTypes = { lab: NodeCard }
-export function LabMap({ devices, open, compact = false }: { devices: Device[]; open: (name: string) => void; compact?: boolean }) {
-  const nodes: MapNode[] = [
-    { id: 'host', position: { x: 45, y: 12 }, type: 'lab', data: { title: 'Windows host', detail: '192.168.56.1', kind: 'host' } },
-    { id: 'eve', position: { x: 300, y: 12 }, type: 'lab', data: { title: 'EVE-NG', detail: '192.168.56.10', kind: 'vm' } },
-    { id: 'cloud', position: { x: 173, y: 115 }, type: 'lab', data: { title: 'Cloud0', detail: 'Host-only segment', kind: 'cloud' } },
-    ...devices.map((device, index): MapNode => ({
-      id: device.name, type: 'lab', position: { x: index % 3 * 173, y: 236 + Math.floor(index / 3) * 95 },
-      data: { title: device.name, detail: device.host, kind: device.role, device },
-    })),
-  ]
-  const edges: Edge[] = [
-    { id: 'host-cloud', source: 'host', target: 'cloud', type: 'smoothstep' },
-    { id: 'eve-cloud', source: 'eve', target: 'cloud', type: 'smoothstep' },
-    ...devices.map(device => ({ id: 'cloud-' + device.name, source: 'cloud', target: device.name, type: 'smoothstep',
-      label: compact ? undefined : device.management_interface })),
-  ]
-  const has = (name: string) => devices.some(device => device.name === name)
-  for (const [from, to, label] of [['R1', 'R2', '10.0.12.0/30'], ['R2', 'SW1', 'VLAN lab'], ['R1', 'SW1', 'VLAN lab']]) {
-    if (!compact && has(from) && has(to)) edges.push({
-      id: from + to, source: from, target: to, sourceHandle: from === 'R1' && to === 'SW1' ? undefined : 'right',
-      targetHandle: 'left', type: 'smoothstep', label, style: { strokeDasharray: '5 4', stroke: '#6385b0' },
-    })
-  }
-  return <div className={'flow ' + (compact ? 'compact' : '')}>
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} nodesDraggable={false} nodesConnectable={false} fitView
-      fitViewOptions={{ padding: compact ? .18 : .3 }} minZoom={.25} maxZoom={2}
-      onNodeClick={(_, node) => { if (node.data.device) open(node.id) }}>
-      <Background gap={18} size={1} color="var(--dot)"/>{!compact && <Controls showInteractive={false}/>}
-    </ReactFlow>
-  </div>
-}
-
 type Row = { id: string } & Record<string, unknown>
 const titles: Record<string, string> = { duration_ms: 'Duration', total: 'Targets', updated: 'Time', size: 'Bytes',
+  nextHop: 'Next hop', distance: 'Admin distance', admin: 'Admin state', protocol: 'Link state', vlan: 'VLAN', job: 'Job', operation_id: 'Operation',
   operation: 'Operation', status: 'Status', device: 'Device', type: 'Type' }
 const tableColumn = createColumnHelper<Row>()
 export function DataTable({ rows, fields, empty, action, extra }: {
@@ -132,10 +85,14 @@ export function DataTable({ rows, fields, empty, action, extra }: {
 
 function Output({ title, body }: { title: string; body: string }) {
   const [copy, setCopy] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [expanded, setExpanded] = useState(false)
   return <details className="output-details">
     <summary>{title}</summary><button aria-label={'Copy ' + title} className="quiet copy" onClick={() =>
       navigator.clipboard.writeText(body).then(() => setCopy(true), () => setCopy(false))}>{copy ? <Check size={15}/> : <Copy size={15}/>} {copy ? 'Copied' : 'Copy'}</button>
-    <pre className="output">{body}</pre>
+    <div className="toolbar output-tools"><input aria-label={'Search ' + title} placeholder="Filter output lines" value={filter} onChange={event => setFilter(event.target.value)}/>
+    <button onClick={() => setExpanded(!expanded)}>{expanded ? 'Collapse' : 'Expand'}</button></div>
+    <pre className={'output' + (expanded ? ' full-output' : '')}>{(filter ? body.split('\n').filter(line => line.toLowerCase().includes(filter.toLowerCase())).join('\n') : body) || 'No matching lines.'}</pre>
   </details>
 }
 
@@ -160,6 +117,7 @@ export function Console({ jobId, request, onClose, onDone, onConfirm, preview = 
 }) {
   const [confirming, ask] = useState(false)
   const [used, setUsed] = useState(false)
+  const [view, setView] = useState('Output')
   const tuning = useQuery({ queryKey: ['settings'], queryFn: () => request<{ refresh: number }>('/settings') })
   const query = useQuery({
     queryKey: ['job', jobId], queryFn: () => request<Job>('/jobs/' + jobId),
@@ -168,7 +126,13 @@ export function Console({ jobId, request, onClose, onDone, onConfirm, preview = 
   const data = query.data
   const ended = data && ['passed', 'failed', 'partial', 'cancelled'].includes(data.status)
   useEffect(() => {
-    if (ended && onDone) onDone()
+    if (ended && onDone) {
+      onDone()
+      if (!preview) {
+        if (data.status === 'passed') toast.success(data.operation + ' completed', { id: jobId })
+        else if (data.status !== 'cancelled') toast.error(data.operation + ' · ' + data.status, { id: jobId })
+      }
+    }
     // A completed job should refresh its parent once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ended, jobId])
@@ -180,7 +144,12 @@ export function Console({ jobId, request, onClose, onDone, onConfirm, preview = 
         {data ? Object.keys(data.results).length + ' / ' + data.total + ' devices · ' + data.status : 'Loading job…'}
       </p>}
       {data?.error && <p className="error" role="alert">{data.error}</p>}
-      {Object.entries(data?.results ?? {}).map(([name, result]) => <Result key={name} name={name} result={result} preview={preview}/>)}
+      {!preview && <div className="toolbar output-tabs" aria-label="Output views">{['Output','Commands','Verification','Errors'].map(name =>
+        <button className={view === name ? 'chosen' : ''} key={name} aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>)}</div>}
+      {Object.entries(data?.results ?? {}).map(([name, result]) => preview || view === 'Output' ? <Result key={name} name={name} result={result} preview={preview}/> :
+        <article className="result" key={name}><h3>{name}</h3>{view === 'Commands' ? <pre className="output">{result.commands?.join('\n') || 'No configuration commands.'}</pre> :
+          view === 'Verification' ? <><p>Verification {result.verification} · Save {result.save} · Persistence {result.persistence}</p>{result.before && <Output title="Before" body={result.before}/>}
+            {result.after && <Output title="After" body={result.after}/>}</> : <p className={result.error ? 'error' : ''}>{result.error || 'No error recorded.'}</p>}</article>)}
       {data?.confirmation && onConfirm && <Dialog open={confirming} onOpenChange={ask}>
         <DialogTrigger asChild><button className="primary" disabled={used}>Review and apply</button></DialogTrigger>
         <DialogContent>
@@ -194,7 +163,7 @@ export function Console({ jobId, request, onClose, onDone, onConfirm, preview = 
   </section>
 }
 
-const fieldNames: Record<string, string> = {
+export const fieldNames: Record<string, string> = {
   interface: 'Interface', address: 'IPv4 address / prefix', prefix: 'IPv4 network / prefix',
   next_hop: 'Next hop', vlan: 'VLAN ID', name: 'Name', description: 'Description',
   enabled: 'Administrative state', process: 'OSPF process', area: 'OSPF area',
@@ -205,13 +174,13 @@ const examples: Record<string, string> = { interface: 'Loopback220', address: '1
 const numeric: Record<string, [number, number]> = { vlan: [2, 4094], process: [1, 65535], area: [0, 4294967295], cost: [1, 65535] }
 const fieldValue = z.string().trim().min(1, 'Enter a value')
 
-export function Workbench({ devices, request, onDone, focused = false }: {
-  devices: Device[]; request: Requester; onDone: () => void; focused?: boolean
+export function Workbench({ devices, request, onDone, focused = false, allowedActions, initialAction }: {
+  devices: Device[]; request: Requester; onDone: () => void; focused?: boolean; allowedActions?: string[]; initialAction?: string
 }) {
   const catalog = useQuery({ queryKey: ['catalog'], queryFn: () => request<Catalog>('/catalog') })
   const [selected, setSelected] = useState(() => focused ? devices.map(d => d.name) : [])
-  const [category, setCategory] = useState('read')
-  const [selectedAction, setAction] = useState('')
+  const [category, setCategory] = useState(initialAction?.split('-')[0] || 'read')
+  const [selectedAction, setAction] = useState(initialAction || '')
   const [job, setJob] = useState<{ id: string; preview: boolean }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -221,11 +190,11 @@ export function Workbench({ devices, request, onDone, focused = false }: {
   const options = useMemo(() => {
     const catalogue = category === 'read' ? values?.reads : values?.changes
     return Object.entries(catalogue ?? {}).filter(([name, descriptor]) =>
-      (category === 'read' || name.startsWith(category + '-')) &&
+      (!allowedActions || allowedActions.includes(name)) && (category === 'read' || name.startsWith(category + '-')) &&
       devices.some(device => descriptor.roles.includes(device.role)) &&
       (selected.length === 0 || selected.every(name => devices.some(device => device.name === name && descriptor.roles.includes(device.role))))
     )
-  }, [category, values, devices, selected])
+  }, [category, values, devices, selected, allowedActions])
   const operation = options.some(([name]) => name === selectedAction) ? selectedAction : options[0]?.[0] ?? ''
   const fields = category === 'read' ? [] : values?.changes[operation]?.fields ?? []
   const compat = compatibility((category === 'read' ? values?.reads[operation] : values?.changes[operation])?.roles ?? ['router', 'switch'])
@@ -245,11 +214,21 @@ export function Workbench({ devices, request, onDone, focused = false }: {
     const change: Record<string, unknown> = { operation }
     for (const field of fields) {
       if (field === 'address' && selected.length > 1) {
-        change.addresses = Object.fromEntries(selected.map(name => [name, input['address_' + name]?.trim()]))
+        const addresses = selected.map(name => [name, (input['address_' + name] ?? '').trim()])
+        for (const [name, value] of addresses) {
+          const issue = errorFor('address', value)
+          if (issue) { fieldError('address_' + name, { message: issue }); return }
+        }
+        if (new Set(addresses.map(([, value]) => value.split('/')[0])).size !== addresses.length) {
+          setError('Use a distinct IPv4 address for each selected router.'); return
+        }
+        change.addresses = Object.fromEntries(addresses)
         continue
       }
       const result = fieldValue.safeParse(input[field] || '')
       if (!result.success) { fieldError(field, { message: 'Enter a value' }); return }
+      const issue = errorFor(field, result.data)
+      if (issue) { fieldError(field, { message: issue }); return }
       change[field] = field === 'enabled' ? result.data === 'true' : field in numeric ? Number(result.data) : result.data
     }
     await start('/operations/preview', { devices: selected, change }, true)
@@ -270,7 +249,7 @@ export function Workbench({ devices, request, onDone, focused = false }: {
           </div>
         </fieldset>
         <fieldset disabled={busy || !!job} className="stack"><legend>Operation</legend>
-          <div className="toolbar">{['create', 'read', 'update', 'delete'].map(option =>
+          <div className="toolbar">{['create', 'read', 'update', 'delete'].filter(option => !allowedActions || allowedActions.some(action => action.startsWith(option + '-'))).map(option =>
             <button className={category === option ? 'chosen' : ''} type="button" key={option} onClick={() => {
               setCategory(option); setAction(''); reset()
             }}>{option[0].toUpperCase() + option.slice(1)}</button>)}</div>
@@ -279,7 +258,8 @@ export function Workbench({ devices, request, onDone, focused = false }: {
             {options.map(([name]) => <option key={name} value={name}>{name.replaceAll('-', ' ')}</option>)}</select></label>
           <div className="form-grid">{fields.map(field => field === 'address' && selected.length > 1
             ? selected.map(name => <label key={name}>IPv4 address / prefix for {name}
-              <input {...register('address_' + name)} required placeholder={examples.address}/></label>)
+              <input {...register('address_' + name)} required placeholder={examples.address}/>
+              {formState.errors['address_' + name]?.message && <small className="error">{formState.errors['address_' + name]?.message}</small>}</label>)
             : <label key={operation + field}>{fieldNames[field]}
             {field === 'enabled' ? <select {...register(field)}><option value="true">Enable</option><option value="false">Disable</option></select>
               : <input {...register(field)} required placeholder={examples[field]} autoComplete="off"
