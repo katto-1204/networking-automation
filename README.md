@@ -1,44 +1,116 @@
 # Automated Network Management
 
-**Start here** · [Run the current lab and rehearse the defense](docs/DEFENSE.md)
+A local web console and Python CLI that automates a three-node **Containerlab + FRRouting** network over encrypted **SSH (Netmiko)** — with mandatory command previews, pre-change backups, live verification, and 5-second telemetry. No VirtualBox, EVE-NG, or proprietary Cisco images required.
 
-This is the approved Containerlab profile. The instructor-facing materials are the [technical report](docs/technical-report.md), [live results](docs/live-evidence.md), [topology diagram](containerlab/topology.svg), [lab YAML](containerlab/network.clab.yml), [deployment guide](docs/containerlab.md) and [handoff](docs/HANDOFF.md).
+![Automated Network Management Demo](docs/demo-snapshot.gif)
 
-On a fresh Windows machine, install Python 3.12 and Node, configure WSL2 Ubuntu with systemd, run scripts/setup.ps1 and then scripts/containerlab.ps1 -Install. The latter installs packages as Ubuntu root. Use scripts/start.ps1 to start the app. On this configured PC only the start command is needed. Generated secrets remain local.
+---
 
-## Legacy Cisco profile reference
+## How It Works
 
-Networking 2 project for a host-only Cisco lab in EVE-NG. The Python CLI and local web console use the same Netmiko automation engine. Inventory lives in an external YAML file. SQLite stores job metadata, connectivity history, settings, and backup indexes. IOS supplies the network state.
+```text
+Browser (React + Vite, 127.0.0.1)
+   │  Operator Key (.api-token)
+   ▼
+FastAPI Backend + SQLite + Per-Device Locks (Windows · Python 3.12)
+   │  Netmiko over SSH (127.0.0.1:2221–2223 · pinned known_hosts)
+   ▼
+Containerlab 0.83.0 + Docker (WSL2 Ubuntu)
+   ├── R1  (FRRouting 8.4.4 · OSPF Area 0 · RID 10.255.0.1/32)
+   ├── R2  (FRRouting 8.4.4 · OSPF Area 0 · RID 10.255.0.2/32)
+   └── SW1 (VLAN-aware Linux Bridge br0)
+```
 
-[Project status, instructor message and next-session prompt](docs/HANDOFF.md)
+* **Safe by default:** Every write operation requires selecting target devices, previewing the exact commands, and confirming once. Each container runs a restricted Python CLI — no raw shell commands from web forms can execute.
+* **Beginner-friendly UI:** The sidebar groups all 13 pages into four sections (*Monitor & Map*, *Network Inventory*, *Changes & Backups*, *Audit & System*) with plain-English page subtitles and an automatic onboarding tutorial on unlock.
 
-## Run locally
+---
 
-Run the setup and startup scripts from the repository root in Windows PowerShell.
+## Lab Topology & Addressing
 
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
+| Node | Role | Management / Local SSH | Data Interfaces |
+| --- | --- | --- | --- |
+| **R1** | FRRouting 8.4.4 Router | `172.31.56.21` / `127.0.0.1:2221` | `lo: 10.255.0.1/32`, `eth1: 10.0.12.1/30`, `eth2: 10.0.23.1/24` |
+| **R2** | FRRouting 8.4.4 Router | `172.31.56.22` / `127.0.0.1:2222` | `lo: 10.255.0.2/32`, `eth1: 10.0.12.2/30`, `eth2: 10.0.23.2/24` |
+| **SW1** | VLAN-Aware Linux Bridge | `172.31.56.23` / `127.0.0.1:2223` | `br0` (`eth1` ↔ R1, `eth2` ↔ R2) |
 
-The script prints the console, API, and OpenAPI URLs. Enter the operator key from the local .api-token file to unlock the console. The execution policy flag applies only to that PowerShell process. Use scripts/stop.ps1 to stop this project's processes.
+* **OSPF Baseline:** Process `1`, Area `0`, point-to-point on `eth1` (Hello `2s`, Dead `8s`, neighbor state `Full/-`).
+* **Demo Pool:** Temporary interfaces and OSPF advertisements use `10.10.0.0/16` so permanent router IDs and `eth1` stay untouched.
 
-Start the interactive CLI or use individual commands against your selected devices.
+---
 
-    .\.venv\Scripts\python.exe main.py
-    .\.venv\Scripts\python.exe main.py devices list
-    .\.venv\Scripts\python.exe main.py devices test --all
-    .\.venv\Scripts\python.exe main.py read interfaces --devices R1 R2
+## Quick Start (Already Configured PC)
 
-Fresh installs copy devices.example.yaml to the ignored devices.yaml. Configure matching Cisco credentials and pin each verified SSH key in known_hosts before connecting. See [installation](docs/installation.md) and [network configuration](docs/network-configuration.md).
+Open **Windows PowerShell** inside this folder and run:
 
-## Submission materials
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
+```
 
-- [Environment readiness](docs/environment-readiness.md)
-- [Architecture and constraints](docs/architecture.md)
-- [Technical report](docs/technical-report.md)
-- [Test results](docs/test-results.md)
-- [Ten-minute demonstration guide](docs/demonstration-guide.md)
-- [Usage](docs/user-guide.md) and [troubleshooting](docs/troubleshooting.md)
-- [Upgraded frontend guide](docs/frontend-upgrade.md)
-- [Planned topology SVG](eve-ng/topology.svg), [PNG](eve-ng/topology.png), and [candidate UNL](eve-ng/topology.candidate.unl)
+1. Open the printed Frontend URL (typically `http://127.0.0.1:5173/` or `5174/`).
+2. Copy your local operator key to the clipboard without displaying it on screen:
+   ```powershell
+   Set-Clipboard -Value ((Get-Content -Raw .api-token).Trim())
+   ```
+3. Paste into the browser with `Ctrl+V` and click **Unlock**.
+4. When finished, stop the web and API services cleanly:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop.ps1
+   ```
 
-The candidate UNL describes the planned lab. Import, boot, and export it from EVE-NG to satisfy the working lab deliverable. The project records live integration as blocked until the three Cisco devices can boot and accept SSH.
+---
+
+## Fresh Windows PC Setup
+
+> **Security Note:** Never copy `.api-token`, `.state/`, `devices.yaml`, `known_hosts`, `.venv/`, or `node_modules/` from another computer. Each PC generates its own local secrets and SSH keys automatically.
+
+### 1. Install Windows Prerequisites
+* **Python 3.12** (exact 3.12.x required): https://www.python.org/downloads/windows/
+* **Node.js (LTS + npm):** https://nodejs.org/en/download
+* **WSL2 + Ubuntu** (distro named `Ubuntu` with `systemd=true` in `/etc/wsl.conf`): https://learn.microsoft.com/en-us/windows/wsl/install
+
+*(Docker `docker.io` and Containerlab `v0.83.0` are installed automatically inside Ubuntu in Step 2.)*
+
+### 2. Run Setup, Deploy Lab & Start
+In Windows PowerShell inside the project root:
+
+```powershell
+# 1. Create .venv, install Python/Node packages, initialize SQLite & generate .api-token
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+
+# 2. Install Docker + Containerlab v0.83.0 in Ubuntu, deploy R1/R2/SW1 & generate fresh SSH keys
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/containerlab.ps1 -Install
+
+# 3. Start the dashboard and API
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
+```
+
+---
+
+## Core Walkthrough (Three Stages)
+
+1. **CRUD Operations (`Loopback220`):** Select only `R1` and `R2` in **Operations** → Create `Loopback220` (`10.10.22.21/32` & `10.10.22.22/32`) → Preview & Apply → Refresh **Interfaces** → Update description to `Networking 2 demo` → Refresh → Delete `Loopback220` → Refresh.
+2. **Dynamic OSPF Routing:** Select only `R1` → Create `Loopback221` (`10.10.22.31/32`) → Advertise in OSPF Process `1`, Area `0` → Confirm `R2` learns the `/32` route → Delete the OSPF statement first → Confirm `R2` drops the route → Delete `Loopback221`.
+3. **Live Monitoring:** Open **Live monitoring** → wait ~10 seconds for two CPU samples → inspect CPU/memory graphs for `R1`, `R2`, and `SW1`, `Full/-` OSPF neighbors, and separate Admin vs. Carrier interface states.
+
+### Useful CLI Commands
+
+```powershell
+.\.venv\Scripts\python.exe main.py devices list
+.\.venv\Scripts\python.exe main.py devices test --all
+.\.venv\Scripts\python.exe main.py read interfaces --devices R1 R2
+.\.venv\Scripts\python.exe main.py read ospf --devices R1 R2
+```
+
+---
+
+## Documentation & Honest Scope
+
+* [ASD-STE100 Defense & Setup Guide (DOCX)](docs/Defense-and-Setup-Guide-STE100.docx)
+* [Containerlab Defense Guide](docs/DEFENSE.md)
+* [Technical Report](docs/technical-report.md)
+* [Measured Live Evidence](docs/live-evidence.md)
+* [Containerlab Deployment Guide](docs/containerlab.md)
+* [Lab Topology YAML](containerlab/network.clab.yml) & [Topology SVG](containerlab/topology.svg)
+
+> **Persistence Transparency:** After every configuration change, the system saves FRR config (`write memory`) and Linux state JSON, then verifies the saved files via automated readback. A full controlled container or PC reboot test with a temporary change still active has not yet been formally tested.
