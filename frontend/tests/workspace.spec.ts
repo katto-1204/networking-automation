@@ -79,6 +79,7 @@ test('workflow validates, saves, reloads, and runs the real connectivity job', a
   await unlock(page)
   await nav(page, 'Automation').click()
   await expect(page.getByRole('button', { name: 'Run workflow' })).toBeEnabled()
+  await page.getByRole('button', { name: /^Flow Start/ }).click()
   await page.getByRole('button', { name: 'Start', exact: true }).click()
   await expect(page.getByText('Add exactly one Start node.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Run workflow' })).toBeDisabled()
@@ -94,6 +95,23 @@ test('workflow validates, saves, reloads, and runs the real connectivity job', a
   await page.getByRole('button', { name: 'Run workflow' }).click()
   await expect(page.getByLabel('Job progress')).toContainText('3 / 3 devices · failed')
   await expect(page.locator('.execution-line').filter({ hasText: 'End' })).toContainText('skipped')
+  await expect(page.locator('.studio-progress')).toContainText('Failed')
+  await expect(page.locator('.studio-progress progress')).toHaveJSProperty('value', 4)
+})
+
+test('workflow library, inspector and dock fit a narrow screen', async ({ page }) => {
+  await unlock(page)
+  await nav(page, 'Automation').click()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.getByLabel('Search nodes').fill('Test SSH')
+  await page.locator('.library-list button').click()
+  await expect(page.locator('.workflow-inspector')).toContainText('Test SSH')
+  await page.getByRole('button', { name: 'Close inspector' }).click()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.getByRole('button', { name: 'Fit view' }).click()
+  for (const selector of ['body', '.workflow-layout', '.studio-dock', '.workflow-library']) {
+    expect(await page.locator(selector).evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  }
 })
 
 test('refreshes live interfaces through the real API and opens the output error view', async ({ page }) => {
@@ -205,4 +223,12 @@ test('isolated IOS fixture parses observed interfaces and renders the actual por
   await expect(ports.getByRole('button', { name: /GigabitEthernet0\/1/ })).toContainText('Administratively down')
   await ports.getByRole('button', { name: /GigabitEthernet0\/0/ }).click()
   await expect(page.getByRole('cell', { name: 'Management bridge' })).toBeVisible()
+})
+
+test('overview checks lab ports separately from SSH login', async ({ page }) => {
+  await unlock(page)
+  await page.getByRole('button', { name: 'Check lab setup' }).click()
+  const result = page.getByRole('status', { name: 'Lab check results' })
+  await expect(result).toContainText('No login attempted', { timeout: 15000 })
+  for (const name of ['R1', 'R2', 'SW1']) await expect(result).toContainText(name)
 })

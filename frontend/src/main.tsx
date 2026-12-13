@@ -29,6 +29,7 @@ const navigation = [
 ] as const
 const pageName = (page: string) => navigation.find(item => item[0] === page)?.[1] || page
 type Dashboard = { devices: Device[]; operations: Job[]; backups: Backup[] }
+type LabCheck = { checked: string; eve: boolean; devices: { name: string; answered: boolean; pinned: boolean | null; configured: boolean }[] }
 
 function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem('operator-key') ?? '')
@@ -55,6 +56,9 @@ function App() {
   })
   const health = useQuery({ queryKey: ['health'], queryFn: ({ signal }) => request<{ status: string }>('/health', undefined, undefined, false, signal), staleTime: 30000 })
   const available = Boolean(token && dashboard.data)
+  const lab = useQuery({ queryKey: ['lab-check', token], enabled: false,
+    queryFn: ({ signal }) => request<LabCheck>('/lab-check', undefined, undefined, false, signal) })
+  const report = lab.isError || lab.isFetching ? undefined : lab.data
   const config = useQuery({ queryKey: ['settings'], queryFn: ({ signal }) => request<Settings>('/settings', undefined, undefined, false, signal), enabled: available })
   const data = dashboard.data
   const devices = data?.devices ?? []
@@ -177,11 +181,23 @@ function App() {
               <section className="card operations-status" data-tour="infrastructure-status">
                 <div className="section-header"><h2>Infrastructure</h2><Illustration name="infrastructure-isometric"/></div>
                 <dl><div><dt>Backend API</dt><dd className={health.data?.status === 'ready' ? 'good-text' : ''}>{health.data?.status === 'ready' ? 'Online' : health.isError ? 'Unavailable' : 'Unknown'}</dd></div>
-                  <div><dt>Inventory</dt><dd>{devices.length} entries loaded</dd></div><div><dt>EVE-NG</dt><dd>Unknown</dd></div>
+                  <div><dt>Inventory</dt><dd>{devices.length} entries loaded</dd></div>
+                  <div><dt>EVE-NG · TCP 443</dt><dd>{report ? report.eve ? 'Port open' : 'No response' : 'Unchecked'}</dd></div>
                   <div><dt>Device SSH</dt><dd>{reachable} verified reachable</dd></div>
                   <div><dt>Host keys</dt><dd>{config.data ? config.data.ssh_keys_ready ? 'File present' : 'Missing known_hosts' : 'Unknown'}</dd></div>
                   <div><dt>Backups</dt><dd>{data.backups.length ? new Date(data.backups[0].updated).toLocaleDateString() : 'None recorded'}</dd></div></dl>
-                <div className="infra-actions stack"><button onClick={() => navigate('Automation')}><Workflow size={15}/> Run automation</button>
+                <div className="infra-actions stack">
+                  <button disabled={lab.isFetching} onClick={() => void lab.refetch()}><Radio size={15}/>{lab.isFetching ? 'Checking lab…' : 'Check lab setup'}</button>
+                  {lab.isError && <p role="alert">{lab.error.message}</p>}
+                  {report && <div role="status" className="stack" aria-label="Lab check results">
+                    <small>Port check at {new Date(report.checked).toLocaleTimeString()} · No login attempted</small>
+                    {report.devices.map(d => <div key={d.name}><b>{d.name}</b> · {d.answered ? 'Port open' : 'No response'} · {d.pinned === null ? 'Check key file' : d.pinned ? 'Key listed' : 'Key missing'}{!d.configured && ' · Credentials missing'}</div>)}
+                    <p>{report.devices.some(d => !d.answered) ? 'Start the lab nodes and check Cloud0, management addresses and SSH.' :
+                      report.devices.some(d => !d.configured) ? 'Set the device credentials in devices.yaml.' :
+                      report.devices.some(d => !d.pinned) ? 'Compare each key with the device console before adding it to known_hosts.' :
+                      'Run the SSH test to verify device identity and login.'}</p>
+                  </div>}
+                  <button onClick={() => navigate('Automation')}><Workflow size={15}/> Run automation</button>
                   <button disabled={busy || !names.length} onClick={() => void run('/backups', names)}><Archive size={15}/> Back up configurations</button>
                   {resume !== undefined && <button onClick={() => startTour(resume)}><BookOpen size={15}/> {resume ? 'Resume setup guide' : 'Start setup guide'}</button>}</div>
               </section>

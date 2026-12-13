@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './compone
 
 export const helpTopics = [
   { title: 'Getting started', page: 'Overview', target: 'connection-test', picture: 'network-topology', body: 'Unlock the console with the operator key. The app reads your Cisco lab inventory from devices.yaml.' },
-  { title: 'Infrastructure and EVE-NG', page: 'Overview', target: 'infrastructure-status', picture: 'infrastructure-isometric', body: 'Start the local API and web app. Connect R1, R2 and SW1 to Cloud0 in EVE-NG. EVE-NG reachability stays unknown until measured separately.' },
+  { title: 'Infrastructure and EVE-NG', page: 'Overview', target: 'infrastructure-status', picture: 'infrastructure-isometric', body: 'Start the local API and web app. Connect R1, R2 and SW1 to Cloud0 in EVE-NG. Use Check lab setup to test the management ports before signing in to devices.' },
   { title: 'Connecting devices', page: 'Devices', target: 'device-inventory', picture: 'ssh-connection', body: 'Verify each device’s host key through its console and pin it in known_hosts. Then select devices and run Test SSH.' },
   { title: 'Understanding network topology', page: 'Topology', target: 'topology-canvas', picture: 'network-topology', body: 'Select a node to open its inspector. Drag nodes to rearrange the canvas, then select Save layout. Dashed links show configured paths with unknown link status.' },
   { title: 'Reading device information', page: 'Interfaces', target: 'resource-view', picture: 'ethernet-port', body: 'Select devices and refresh interfaces. The table shows fields parsed from IOS. Inspect the job to see the original output and errors.' },

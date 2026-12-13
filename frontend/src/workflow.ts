@@ -31,7 +31,7 @@ export function step(data: StepData, position: XYPosition): Step {
 
 export function template(name = 'Test Network Connectivity'): Graph {
   const start = step({ kind: 'start', action: '' }, { x: 0, y: 130 })
-  const target = step({ kind: 'target', action: '', targetMode: 'all' }, { x: 178, y: 130 })
+  const target = step({ kind: 'target', action: '', targetMode: 'all' }, { x: 218, y: 48 })
   const sets: Record<string, StepData[]> = {
     'Test Network Connectivity': [{ kind: 'test', action: '' }],
     'Back Up All Devices': [{ kind: 'backup', action: '' }],
@@ -48,8 +48,8 @@ export function template(name = 'Test Network Connectivity'): Graph {
     target.data.targetMode = 'role'
     target.data.role = name === 'Create VLAN' ? 'switch' : 'router'
   }
-  const nodes = [start, target, ...middle.map((data, index) => step(data, { x: 356 + index * 178, y: 130 })),
-    step({ kind: 'end', action: '' }, { x: 356 + middle.length * 178, y: 130 })]
+  const nodes = [start, target, ...middle.map((data, index) => step(data, { x: 436 + index * 218, y: index % 2 ? 48 : 166 })),
+    step({ kind: 'end', action: '' }, { x: 436 + middle.length * 218, y: middle.length % 2 ? 86 : 166 })]
   return { id: crypto.randomUUID(), name, nodes, edges: nodes.slice(1).map((node, i) => ({
     id: nodes[i].id + '-' + node.id, source: nodes[i].id, target: node.id,
   })) }

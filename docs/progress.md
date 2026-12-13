@@ -36,3 +36,11 @@ Resolve storage and nested virtualization on the current host with the required 
 - Installed the Geist and Geist Mono fonts and Sonner in the frontend. Rebuilt the navigation, inventory, topology, operation workspaces, automation builder, and help. The FastAPI and Netmiko behavior and Python CLI were retained.
 - Used the existing CRUD API for all submitted jobs. Workflow mutation steps request the existing preview token and await explicit confirmation. Browser storage holds topology positions, workflows, and tutorial preferences.
 - Browser verification identified a notification element occupying a grid cell. Moved notifications outside the shell, then reran the layout and interaction checks.
+
+## Latest lab check, 13 December 2026
+
+Overview → Check lab setup checks the planned EVE management port and each inventory SSH port without logging in. It checks each host entry in known_hosts separately. A listed key still needs identity verification during SSH login. After the ports respond and the verified keys are installed, use Test connections.
+
+BLOCKED. No VirtualBox guest was running. VirtualBox reported no nested hardware virtualization and 2,338 MiB of available RAM. C: had about 35 GiB free. The TEAM disk still had zero partitions. The accessible C: filename search found the EVE-NG Windows Client Pack and candidate lab. The operator reports authorized media on this PC. The server and Cisco disk paths remain unconfirmed, including possible archives. All four planned ports were unavailable. No key entries were found for R1, R2 or SW1. No disk, boot or host security changes were made.
+
+Resume with the authorized image locations and a host that meets the lab requirements. Follow installation.md and the live test gate in test-results.md. Retain the actual exported UNL separately from the candidate.

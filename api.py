@@ -16,6 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from crud_operations import Change, OPTIONS, READS
 from engine import KNOWN_HOSTS, Settings, batch, proofs, redact, settings, targets
 from inventory import ROOT, load_inventory
+from readiness import inspect_lab
 from storage import STATE, backup_text, diff, put, records
 
 app = FastAPI(title="Network Automation", version="1.0.0")
@@ -246,6 +247,11 @@ def get_backup(identifier: str, download: bool = False):
 @secured.get("/backups/{identifier}/compare/{other}", response_class=PlainTextResponse)
 def compare_backups(identifier: str, other: str):
     return diff(visible_backup(identifier)[1], visible_backup(other)[1])
+
+
+@secured.get("/lab-check")
+def lab_check():
+    return inspect_lab(KNOWN_HOSTS)
 
 
 @secured.get("/dashboard")

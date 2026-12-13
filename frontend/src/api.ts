@@ -11,6 +11,9 @@ const backup = z.object({ id: z.string(), filename: z.string(), device: z.string
 const started = z.object({ id: z.string() })
 const entry = z.object({ roles: z.array(z.string()) })
 const contracts: Record<string, z.ZodType> = {
+  '/lab-check': z.object({ checked: z.string(), eve: z.boolean(), devices: z.array(z.object({
+    name: z.string(), answered: z.boolean(), pinned: z.boolean().nullable(), configured: z.boolean(),
+  })) }),
   '/dashboard': z.object({ devices: z.array(device), operations: z.array(job), backups: z.array(backup) }),
   '/catalog': z.object({ reads: z.record(z.string(), entry.extend({ command: z.string() })),
     changes: z.record(z.string(), entry.extend({ fields: z.array(z.string()) })) }),

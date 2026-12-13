@@ -24,4 +24,4 @@ Verification and saving are part of each confirmed change. The existing API has 
 
 The job drawer exposes IOS output, commands, verification and errors. Activity supports filtering and exporting redacted results. Backups supports device and date filters, redacted downloads, and highlighted unified diffs. Open Help for onboarding, contextual walkthroughs, and the interactive architecture guide.
 
-The supplied attachment contained the written descriptions of four references. The SVG illustrations are original and follow those descriptions. No live telemetry is synthesized. EVE-NG status remains Unknown in the UI because the current API has no EVE-NG health endpoint.
+The supplied attachment contained the written descriptions of four references. The SVG illustrations are original and follow those descriptions. No live telemetry is synthesized. Overview → Check lab setup measures the EVE management TCP port independently of Cisco login. The Automation library now groups steps by task. Search or open a group to add a node. Use the floating toolbar to run or fit the graph.

@@ -208,6 +208,7 @@ def test_http_auth_and_validation(tmp_path, monkeypatch):
         transport = httpx.ASGITransport(app=api.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             assert (await client.get("/api/health")).status_code == 200
+            assert (await client.get("/api/lab-check")).status_code == 401
             assert (await client.get("/api/devices")).status_code == 401
             headers = {"Authorization": "Bearer " + "a" * 40}
             response = await client.get("/api/devices", headers=headers)

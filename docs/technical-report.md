@@ -45,3 +45,11 @@ The host has insufficient available storage and RAM for the requested VM configu
 ## Conclusion
 
 The software can be used to prepare the demonstration on a suitable lab host. Full acceptance requires a working VirtualBox EVE-NG lab, successful device boot and SSH checks, Cisco CRUD and save evidence, a verified topology export, and a timed live demonstration.
+
+## Latest lab check, 13 December 2026
+
+Overview → Check lab setup checks the planned EVE management port and each inventory SSH port without logging in. It checks each host entry in known_hosts separately. A listed key still needs identity verification during SSH login. After the ports respond and the verified keys are installed, use Test connections.
+
+BLOCKED. No VirtualBox guest was running. VirtualBox reported no nested hardware virtualization and 2,338 MiB of available RAM. C: had about 35 GiB free. The TEAM disk still had zero partitions. The accessible C: filename search found the EVE-NG Windows Client Pack and candidate lab. The operator reports authorized media on this PC. The server and Cisco disk paths remain unconfirmed, including possible archives. All four planned ports were unavailable. No key entries were found for R1, R2 or SW1. No disk, boot or host security changes were made.
+
+Resume with the authorized image locations and a host that meets the lab requirements. Follow installation.md and the live test gate in test-results.md. Retain the actual exported UNL separately from the candidate.

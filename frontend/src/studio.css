@@ -1,0 +1,48 @@
+.automation { container-type:inline-size; --wire:#80d776; }
+[data-theme=light] .automation { --wire:#318535; }
+.automation .canvas-toolbar { background:transparent; border:none; padding:0; gap:7px; }
+.automation .canvas-toolbar input { flex:1 1 185px; min-width:0; font-weight:600; }
+.automation .canvas-toolbar select { max-width:155px; }
+.automation .workflow-layout { position:relative; display:block; background:#040505; border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+[data-theme=light] .automation .workflow-layout { background:#f8faf6; }
+.automation .workflow-canvas { position:relative; height:clamp(480px,66vh,920px); margin-right:290px; border:none; background:transparent; }
+.automation .library-closed .workflow-canvas { margin-right:0; }
+.automation .react-flow { --xy-background-color-default:transparent; }
+.automation .react-flow__edge-path { filter:drop-shadow(0 0 4px #68ff6555); }
+.automation .step-card { padding:14px; background:linear-gradient(135deg,var(--surface-elevated),var(--surface)); border-radius:11px; gap:8px; box-shadow:0 0 0 4px #9191910b, 0 10px 22px #0003; }
+.automation .step-card.picked,.automation .step-card.working { box-shadow:0 0 24px #75ed5533; }
+.automation .step-head { font-size:13px; gap:9px; }
+.automation .step-head svg { color:var(--foreground); }
+.automation .step-card small:empty,.automation .branch-labels { display:none; }
+.automation .step-card .react-flow__handle { background:var(--wire); width:10px; height:10px; box-shadow:0 0 12px 2px #70ff666e; }
+.automation .step-card [data-handleid=failure] { background:var(--destructive); box-shadow:0 0 10px #ff80805c; }
+.automation .workflow-library,.automation .workflow-inspector { position:absolute; right:14px; top:14px; width:262px; padding:14px; max-height:calc(100% - 42px); overflow:auto; gap:12px; box-shadow:0 14px 42px #0003; }
+.studio-title,.studio-search,.studio-dock,.studio-progress { display:flex; align-items:center; gap:6px; }
+.studio-title { justify-content:space-between; }
+.studio-title h2 { font-size:15px; }
+.studio-title button,.studio-dock button:not(.primary) { padding:7px; background:transparent; border:0; }
+.studio-search { padding-left:10px; color:var(--muted); background:var(--surface-elevated); border-radius:7px; }
+.studio-search input { border:none; min-width:0; }
+.automation .library-list { max-height:none; }
+.automation .library-list button { background:transparent; border:none; gap:10px; padding:10px 5px; font-size:13px; }
+.library-list button svg { flex:none; }
+.library-list button svg:last-child { margin-left:auto; background:var(--surface-hover); border-radius:7px; padding:6px; width:26px; height:26px; }
+.library-list small { display:block; font-weight:400; font-size:11px; line-height:1.45; margin-top:3px; }
+.studio-dock,.studio-progress,.studio-open { position:absolute; z-index:5; }
+.studio-open { right:16px; top:16px; }
+.studio-dock,.studio-progress { background:var(--surface); box-shadow:0 8px 26px #0003; border:1px solid var(--border); border-radius:12px; padding:6px; }
+.studio-dock { bottom:24px; left:50%; transform:translateX(-50%); width:max-content; max-width:98%; justify-content:center; flex-wrap:wrap; }
+.studio-progress { left:14px; top:14px; width:184px; flex-wrap:wrap; justify-content:space-between; font-size:12px; padding:11px; background:linear-gradient(120deg,color-mix(in srgb,var(--wire) 18%,var(--surface)),var(--surface)); }
+.studio-progress progress { width:100%; height:6px; accent-color:var(--wire); }
+@container (max-width:840px) {
+  .automation .workflow-layout { display:flex; flex-direction:column; }
+  .automation .workflow-canvas { margin:0; height:405px; }
+  .automation .workflow-library,.automation .workflow-inspector { position:static; width:auto; margin:10px; order:2; max-height:320px; }
+  .automation .canvas-toolbar select { max-width:45%; }
+  .studio-dock { gap:1px; }
+  .studio-dock button:not(.primary) { padding:5px; min-width:24px; }
+  .studio-progress { width:155px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .automation .react-flow__edge.animated path { animation:none; }
+}

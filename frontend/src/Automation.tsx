@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { addEdge, applyEdgeChanges, applyNodeChanges, Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow,
+import { addEdge, applyEdgeChanges, applyNodeChanges, Background, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow,
   type Connection, type Edge, type NodeProps, type OnEdgesChange, type OnNodesChange } from '@xyflow/react'
-import { ChevronDown, ChevronUp, Copy, GitBranch, Play, Plus, Redo2, Save, Square, Terminal, Trash2, Undo2, Workflow } from 'lucide-react'
+import { Activity, Archive, ArrowLeft, ChevronRight, FileSearch, GitMerge, Maximize, Minus, Pencil, Search, Server, X, Copy, GitBranch, Play, Plus, Redo2, Save, Square, Terminal, Trash2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Console, fieldNames, type Device, type Job } from './panels'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './components/ui/dialog'
@@ -11,10 +11,23 @@ import { caption, changeInput, inventoryTargets, numbers, savedWorkflows, step, 
   type Catalog, type Graph, type Outcome, type Step, type StepData } from './workflow'
 import '@xyflow/react/dist/style.css'
 
+import './studio.css'
+
+const icons = { start: Play, target: Server, test: Activity, backup: Archive, read: FileSearch,
+  change: Pencil, condition: GitBranch, merge: GitMerge, end: Square }
+const groups = [
+  ['Flow', 'Start, branch, merge or finish', GitBranch, ['start','condition','merge','end']],
+  ['Devices', 'Choose targets and test SSH', Server, ['target','test']],
+  ['Read state', 'Inspect live IOS configuration', FileSearch, ['read']],
+  ['Configure', 'Preview and apply IOS changes', Pencil, ['change']],
+  ['Backup', 'Save device configurations', Archive, ['backup']],
+] as const
+
 const StepCard = memo(function StepCard({ data, selected }: NodeProps<Step>) {
+  const Icon = icons[data.kind]
   return <div className={'step-card ' + (selected ? 'picked ' : '') + (data.status === 'running' ? 'working' : '')}>
     {data.kind !== 'start' && <Handle type="target" position={Position.Left}/>}
-    <div className="step-head">{data.kind === 'condition' ? <GitBranch size={15}/> : <Workflow size={15}/>}<b>{caption(data.kind, data.action)}</b></div>
+    <div className="step-head"><Icon size={20}/><b>{caption(data.kind, data.action)}</b></div>
     <small>{data.note || (data.kind === 'target' ? data.targetMode === 'role' ? data.role || 'Select a role' : data.targetMode === 'selection' ? (data.targets?.join(', ') || 'Select devices') : 'All compatible devices' :
       Object.values(data.values ?? {}).slice(0, 2).join(' · ') || (data.kind === 'change' ? 'Set parameters' : ''))}</small>
     <span className={'step-state ' + (data.invalid ? 'failed' : data.status || '')}>{data.invalid ? 'Check setup' : data.status || 'Ready'}</span>
@@ -36,6 +49,7 @@ function Workspace({ request, devices, onDone, initialWorkflow }: Props) {
   const [selection, setSelection] = useState('')
   const [edgeSelection, setEdge] = useState('')
   const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
   const [libraryVisible, setLibrary] = useState(true)
   const [status, setStatus] = useState<Record<string, string>>({})
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({})
@@ -67,19 +81,25 @@ function Workspace({ request, devices, onDone, initialWorkflow }: Props) {
   const items = [...basic, ...Object.keys(data?.reads ?? {}).map(action => ({ kind: 'read' as const, action })),
     ...Object.keys(data?.changes ?? {}).map(action => ({ kind: 'change' as const, action }))]
 
+  const matches = items.filter(item => search.trim()
+    ? caption(item.kind, item.action).toLowerCase().includes(search.trim().toLowerCase())
+    : groups.some(([name,,, kinds]) => name === category && kinds.some(kind => kind === item.kind)))
+  const completed = graph.nodes.filter(node => outcomes[node.id]).length
+  const failures = graph.nodes.filter(node => node.data.kind !== 'condition' && outcomes[node.id]?.status === 'failed').length
+  const inspecting = Boolean(selected || edgeSelection)
   useEffect(() => () => { currentRun.current?.abort(); answer.current?.(false) }, [])
   const change = (next: Graph) => {
     if (running) return
     undoStack.current = [...undoStack.current.slice(-35), graph]
     redoStack.current = []
-    setGraph(next)
+    setGraph(next); setStatus({}); setOutcomes({}); setJobToShow('')
     setMessage('')
   }
   function undo(redo = false) {
     const source = redo ? redoStack : undoStack
     const target = redo ? undoStack : redoStack
     const value = source.current.pop()
-    if (value) { target.current.push(graph); setGraph(value); setSelection(''); setEdge('') }
+    if (value) { setStatus({}); setOutcomes({}); setJobToShow(''); target.current.push(graph); setGraph(value); setSelection(''); setEdge('') }
   }
   function save() {
     if (!graph.name.trim()) { setError('Enter a workflow name.'); return }
@@ -240,23 +260,27 @@ function Workspace({ request, devices, onDone, initialWorkflow }: Props) {
       <select aria-label="Load workflow" disabled={running} value="" onChange={event => { const item = stored.find(value => value.id === event.target.value); if (item) changeGraph(item) }}><option value="">Load workflow</option>{stored.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select>
       <select aria-label="Starter template" disabled={running} value="" onChange={event => { if (event.target.value) changeGraph(template(event.target.value)) }}><option value="">Starter templates</option>{templates.map(name => <option key={name}>{name}</option>)}</select>
       <button disabled={running} onClick={() => changeGraph(template('Untitled workflow'))}><Plus size={15}/> New</button>
-      <button title="Undo" aria-label="Undo" disabled={running || !undoStack.current.length} onClick={() => undo()}><Undo2 size={15}/></button>
-      <button title="Redo" aria-label="Redo" disabled={running || !redoStack.current.length} onClick={() => undo(true)}><Redo2 size={15}/></button>
       <button disabled={running} onClick={() => setShowPlan(true)}>Review plan</button>
-      {running ? <button onClick={() => { stop.current = true; decide(false); setMessage('Stopping after the active job finishes.') }}><Square size={15}/> Stop workflow</button> :
-        <button className="primary" disabled={Boolean(!validation || validation.graphError || Object.keys(validation.problems).length)} onClick={() => void run()}><Play size={15}/> Run workflow</button>}
+
     </div>
     {(error || catalog.error) && <div className="error padded card" role="alert">{error || catalog.error?.message}</div>}
     {(validation?.graphError || message) && <p className="padded card">{validation?.graphError || message}</p>}
-    <div className={'workflow-layout' + (libraryVisible ? '' : ' library-closed')}>
-      <aside className="workflow-library card">
-        <button className="quiet" onClick={() => setLibrary(!libraryVisible)} aria-expanded={libraryVisible}>Node library {libraryVisible ? <ChevronUp size={15}/> : <ChevronDown size={15}/>}</button>
-        {libraryVisible && <><input aria-label="Search nodes" placeholder="Search nodes" value={search} onChange={e => setSearch(e.target.value)}/>
-          <div className="library-list">{items.filter(item => caption(item.kind, item.action).toLowerCase().includes(search.toLowerCase())).map(item => <button
-            key={item.kind + item.action} disabled={running} draggable={!running} onDragStart={event => { dragged.current = items.indexOf(item).toString(); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('text/plain', dragged.current) }}
-            onDragEnd={() => { dragged.current = null }} onClick={() => add(item)}><Plus size={13}/>{caption(item.kind, item.action)}</button>)}</div>
-          <details><summary>Configuration safeguards</summary><small>Verification and saving run inside each confirmed change. Configuration comparison is available in Backups.</small></details></>}
-      </aside>
+    <div className={'workflow-layout' + (!libraryVisible && !inspecting ? ' library-closed' : '')}>
+      {!inspecting && libraryVisible && <aside className="workflow-library card" aria-label="Node library">
+        <div className="studio-title"><h2>What happens next?</h2><button aria-label="Close node library" onClick={() => setLibrary(false)}><X size={16}/></button></div>
+        <label className="studio-search"><Search size={15}/><input aria-label="Search nodes" placeholder="Search nodes…" value={search} onChange={e => setSearch(e.target.value)}/></label>
+        {!search.trim() && category && <button className="quiet" onClick={() => setCategory('')}><ArrowLeft size={14}/>{category}</button>}
+        <div className="library-list">
+          {!category && !search.trim() ? groups.map(([name, description, Icon]) => <button key={name} onClick={() => setCategory(name)}>
+            <Icon size={17}/><span>{name}<small>{description}</small></span><ChevronRight size={14}/>
+          </button>) : matches.length ? matches.map(item => {
+            const Icon = icons[item.kind]
+            return <button key={item.kind + item.action} disabled={running} draggable={!running}
+              onDragStart={event => { dragged.current = items.indexOf(item).toString(); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('text/plain', dragged.current) }}
+              onDragEnd={() => { dragged.current = null }} onClick={() => add(item)}><Icon size={16}/>{caption(item.kind, item.action)}<Plus size={13}/></button>
+          }) : <p>No matching nodes</p>}
+        </div>
+      </aside>}
       <div className="workflow-canvas" onDragOver={event => { if (dragged.current !== null) event.preventDefault() }} onDrop={event => {
         if (dragged.current === null || running) return
         event.preventDefault()
@@ -266,18 +290,36 @@ function Workspace({ request, devices, onDone, initialWorkflow }: Props) {
       }}>
         <ReactFlow nodes={graph.nodes.map(node => ({ ...node, data: { ...node.data, invalid: Boolean(validation?.problems[node.id]), note: validation?.problems[node.id], status: status[node.id] } }))}
           edges={graph.edges.map(edge => ({ ...edge, label: edge.sourceHandle === 'success' ? 'Success' : edge.sourceHandle === 'failure' ? 'Failure' : undefined,
-            style: { stroke: edge.sourceHandle === 'failure' ? '#ad7771' : 'var(--network-wire)', strokeWidth: 1.8 } }))}
+            animated: running && status[edge.target] === 'running',
+            style: { stroke: edge.sourceHandle === 'failure' ? 'var(--destructive)' : 'var(--wire)', strokeWidth: edge.selected ? 4 : 1.5 } }))}
           nodeTypes={nodeTypes} onNodesChange={nodeChanges} onEdgesChange={edgeChanges} isValidConnection={compatible}
           onConnect={conn => { if (compatible(conn)) change({ ...graph, edges: addEdge(conn, graph.edges) }) }}
           onNodeDragStart={() => { undoStack.current.push(graph); redoStack.current = [] }} onNodeClick={(_, node) => { setSelection(node.id); setEdge('') }}
           onEdgeClick={(_, edge) => { setEdge(edge.id); setSelection('') }} onPaneClick={() => { setSelection(''); setEdge('') }}
-          deleteKeyCode={null} nodesDraggable={!running} nodesConnectable={!running} fitView fitViewOptions={{ padding: .23 }} minZoom={.15}>
-          <Background gap={20} color="var(--dot)"/><Controls showInteractive={false}/>
+          deleteKeyCode={null} nodesDraggable={!running} nodesConnectable={!running} fitView fitViewOptions={{ padding: .12 }} minZoom={.15}>
+          <Background gap={19} size={1} color="var(--dot)"/>
         </ReactFlow>
+        {!libraryVisible && !inspecting && <button className="studio-open" onClick={() => setLibrary(true)}><Plus size={16}/> Node library</button>}
+        <div className="studio-dock" role="toolbar" aria-label="Workflow controls">
+      {running ? <button onClick={() => { stop.current = true; decide(false); setMessage('Stopping after the active job finishes.') }}><Square size={15}/> Stop workflow</button> :
+        <button className="primary" disabled={Boolean(!validation || validation.graphError || Object.keys(validation.problems).length)} onClick={() => void run()}><Play size={15}/> Run workflow</button>}
+          <button title="Zoom out" aria-label="Zoom out" onClick={() => void flow.zoomOut()}><Minus size={16}/></button>
+          <button title="Zoom in" aria-label="Zoom in" onClick={() => void flow.zoomIn()}><Plus size={16}/></button>
+          <button title="Fit view" aria-label="Fit view" onClick={() => void flow.fitView({ padding: .12, duration: 200 })}><Maximize size={15}/></button>
+      <button title="Undo" aria-label="Undo" disabled={running || !undoStack.current.length} onClick={() => undo()}><Undo2 size={15}/></button>
+      <button title="Redo" aria-label="Redo" disabled={running || !redoStack.current.length} onClick={() => undo(true)}><Redo2 size={15}/></button>
+
+        </div>
+        {(running || completed > 0) && <div className="studio-progress" role="status">
+          <b>{running ? 'Running' : failures ? 'Failed' : Object.values(status).includes('cancelled') ? 'Stopped' : 'Finished'}</b>
+          <span>{completed} / {graph.nodes.length} steps</span>
+          <progress value={completed} max={graph.nodes.length}/>
+        </div>}
       </div>
-      <aside className="workflow-inspector card padded stack">
+      {inspecting && <aside className="workflow-inspector card padded stack">
+        <div className="studio-title"><button onClick={() => { clear(); setLibrary(true) }}><ArrowLeft size={15}/> Node library</button><button aria-label="Close inspector" onClick={clear}><X size={15}/></button></div>
         <h2>{selected ? caption(selected.data.kind, selected.data.action) : edgeSelection ? 'Selected connection' : 'Node inspector'}</h2>
-        {!selected && !edgeSelection && <p>Select a node to configure it.</p>}
+
         {edgeSelection && <button disabled={running} onClick={remove}>Disconnect</button>}
         {selected && <>
           {validation?.problems[selected.id] && <p className="error" role="alert">{validation.problems[selected.id]}</p>}
@@ -298,7 +340,7 @@ function Workspace({ request, devices, onDone, initialWorkflow }: Props) {
                   }}/>}</label>)}
           <div className="toolbar"><button disabled={running} onClick={duplicate}><Copy size={15}/> Duplicate</button><button disabled={running} onClick={remove}><Trash2 size={15}/> Remove</button></div>
         </>}
-      </aside>
+      </aside>}
     </div>
     <section className="card execution-drawer">
       <div className="section-header"><h2><Terminal size={16}/> Execution output</h2><button onClick={() => setOpenOutput(!openOutput)}>{openOutput ? 'Collapse' : 'Expand'}</button></div>

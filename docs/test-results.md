@@ -35,3 +35,9 @@ The original checks served as the baseline. The upgraded build passed TypeScript
 The local API answered requests during the tests. A repeat VirtualBox inspection showed nested hardware virtualization unavailable and 2,035 MiB of free host RAM. No VirtualBox guest was running, and EVE-NG and all three target SSH endpoints failed their TCP probes. The isolated successful UI fixtures do not establish Cisco connectivity or persistence.
 
 [Topology screenshot](redesign-topology.png) · [Automation screenshot](redesign-automation.png)
+
+## Latest release verification
+
+PASS. Ran scripts/test.ps1 -Browser after restarting the project services. 21 Python tests passed, along with lint, TypeScript, production build and 12 Edge tests. Added per-device key and credential readiness, authorization, the Overview port check, narrow workflow layout and progress checks. Browser tests cover real lab unavailability and isolated successful fixtures separately.
+
+BLOCKED. Five live Cisco tests were skipped. No real IOS changes, saves, backups or working EVE export are claimed.
