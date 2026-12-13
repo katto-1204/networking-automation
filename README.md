@@ -2,6 +2,8 @@
 
 Networking 2 project for a host-only Cisco lab in EVE-NG. The Python CLI and local web console use the same Netmiko automation engine. Inventory lives in an external YAML file. SQLite stores job metadata, connectivity history, settings, and backup indexes. IOS supplies the network state.
 
+[Project status, instructor message and next-session prompt](docs/HANDOFF.md)
+
 ## Run locally
 
 Run the setup and startup scripts from the repository root in Windows PowerShell.
