@@ -103,8 +103,10 @@ function Result({ name, result, preview }: { name: string; result: DeviceResult;
     {result.error && <p className="error" role="alert">{result.error}</p>}{result.recovery && <p>{result.recovery}</p>}
     {result.commands && <pre className="command-preview">{result.commands.join('\n')}</pre>}
     {!preview && <div className="result-meta">
-      <span>Execution <b>{result.execution}</b></span><span>Verification <b>{result.verification}</b></span>
-      <span>Save <b>{result.save}</b></span><span>Persistence <b>{result.persistence}</b></span>
+      <span className={'stage-pill ' + result.execution}>Execution <b>{result.execution}</b></span>
+      <span className={'stage-pill ' + result.verification}>Verification <b>{result.verification}</b></span>
+      <span className={'stage-pill ' + result.save}>Save <b>{result.save}</b></span>
+      <span className={'stage-pill ' + result.persistence}>Persistence <b>{result.persistence}</b></span>
     </div>}
     {result.output && <Output title="Device output" body={result.output}/>}
     {result.before && <Output title="Before" body={result.before}/>}
@@ -239,17 +241,20 @@ export function Workbench({ devices, request, onDone, focused = false, allowedAc
     <section className="card workbench">
       <div className="section-header"><h2>{focused ? 'Device operations' : 'Run an operation'}</h2><Terminal size={18}/></div>
       <form onSubmit={submit} className="padded stack">
+        <div className="step-banner">
+          <b>Safe workflow:</b> Select only the target device(s) → Preview commands → Review carefully → Apply once. Every change backs up the device first, verifies live state, and saves.
+        </div>
         <fieldset disabled={busy || !!job}>
-          <legend>Devices</legend>
+          <legend>1. Select target devices</legend>
           <div className="toolbar">{devices.map(device => <label className="check" key={device.name}>
             <input type="checkbox" checked={selected.includes(device.name)} onChange={event => {
               const next = event.target.checked ? [...selected, device.name] : selected.filter(name => name !== device.name)
               setSelected(next); reset()
-            }}/>{device.name}</label>)}
+            }}/><span>{device.name}</span><small className="device-role-tag">{device.role}</small></label>)}
             <button type="button" onClick={() => setSelected(compat.map(device => device.name))}>Select compatible</button>
           </div>
         </fieldset>
-        <fieldset disabled={busy || !!job} className="stack"><legend>Operation</legend>
+        <fieldset disabled={busy || !!job} className="stack"><legend>2. Choose operation and values</legend>
           <div className="toolbar">{['create', 'read', 'update', 'delete'].filter(option => !allowedActions || allowedActions.some(action => action.startsWith(option + '-'))).map(option =>
             <button className={category === option ? 'chosen' : ''} type="button" key={option} onClick={() => {
               setCategory(option); setAction(''); reset()

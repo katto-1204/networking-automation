@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { Activity, Archive, ArrowUpRight, BookOpen, House, Layers3, Moon, Network, PanelLeftClose, PanelLeftOpen, Radio, Route, Search, Server, Settings2, Sun, Terminal, Waypoints, Workflow } from 'lucide-react'
+import { Activity, Archive, ArrowUpRight, BookOpen, ClipboardList, House, Layers3, Moon, Network, PanelLeftClose, PanelLeftOpen, Radio, Route, Search, Server, Settings2, Sun, Terminal, Waypoints, Workflow } from 'lucide-react'
 import { Toaster, toast } from 'sonner'
 import { client, ApiError } from './api'
 import { Console, DataTable, DeviceState, Workbench, type Backup, type Device, type Job } from './panels'
@@ -21,14 +21,57 @@ const Automation = lazy(() => import('./Automation'))
 const Help = lazy(() => import('./Help'))
 const Resources = lazy(() => import('./Resources'))
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
-const navigation = [
-  ['Overview', 'Overview', House], ['Monitor', 'Live monitoring', Activity],
-  ['Topology', 'Network Topology', Waypoints], ['Devices', 'Devices', Server],
-  ['Interfaces', 'Interfaces', Radio], ['VLANs', 'VLANs', Layers3], ['Routing', 'Routing', Route],
-  ['Operations', 'Operations', Terminal], ['Automation', 'Automation', Workflow],
-  ['Backups', 'Configuration Backups', Archive], ['Activity', 'Activity', Activity],
-  ['Help', 'Help', BookOpen], ['Settings', 'Settings', Settings2],
-] as const
+type NavItem = readonly [string, string, typeof House]
+const navGroups: readonly { label: string; items: readonly NavItem[] }[] = [
+  {
+    label: 'Monitor & Map',
+    items: [
+      ['Overview', 'Overview', House],
+      ['Monitor', 'Live monitoring', Activity],
+      ['Topology', 'Network Topology', Waypoints],
+    ],
+  },
+  {
+    label: 'Network Inventory',
+    items: [
+      ['Devices', 'Devices', Server],
+      ['Interfaces', 'Interfaces', Radio],
+      ['VLANs', 'VLANs', Layers3],
+      ['Routing', 'Routing', Route],
+    ],
+  },
+  {
+    label: 'Changes & Backups',
+    items: [
+      ['Operations', 'Operations', Terminal],
+      ['Automation', 'Automation', Workflow],
+      ['Backups', 'Configuration Backups', Archive],
+    ],
+  },
+  {
+    label: 'Audit & System',
+    items: [
+      ['Activity', 'Activity', ClipboardList],
+      ['Help', 'Help', BookOpen],
+      ['Settings', 'Settings', Settings2],
+    ],
+  },
+]
+const navigation: NavItem[] = navGroups.flatMap(group => [...group.items])
+const pageDescriptions: Record<string, string> = {
+  Monitor: 'Live CPU, memory, interface states, and OSPF neighbors sampled every 5 seconds.',
+  Topology: 'Interactive lab map. Click any router or switch to inspect status or run an action.',
+  Devices: 'All managed lab devices. Test SSH login, take backups, or open a device view.',
+  Interfaces: 'Read live IP addresses, descriptions, and link states on your devices.',
+  VLANs: 'Inspect, create, rename, or remove VLANs on the Linux bridge switch (SW1).',
+  Routing: 'View active routing tables and manage static routes or OSPF advertisements.',
+  Operations: 'Select devices, preview commands, review carefully, and apply changes safely.',
+  Automation: 'Build and run repeatable multi-step workflows across lab devices.',
+  Backups: 'Inspect, download, or compare pre-change and manual configuration backups.',
+  Activity: 'Complete history of SSH tests, reads, backups, and configuration changes.',
+  Help: 'Guided tours, searchable topics, and how all system components connect.',
+  Settings: 'Adjust theme, SSH timeout, worker count, and view local inventory paths.',
+}
 const pageName = (page: string) => navigation.find(item => item[0] === page)?.[1] || page
 type Dashboard = { devices: Device[]; operations: Job[]; backups: Backup[] }
 type LabCheck = { checked: string; eve: boolean; devices: { name: string; answered: boolean; pinned: boolean | null; configured: boolean }[] }
@@ -52,6 +95,7 @@ function App() {
   const [walk, setWalk] = useState<number>()
   const request = useMemo(() => client(token), [token])
   const activeSubmission = useRef(false)
+  const shownTourForToken = useRef('')
   const dashboard = useQuery({
     queryKey: ['dashboard', token], queryFn: ({ signal }) => request<Dashboard>('/dashboard', undefined, undefined, false, signal),
     enabled: Boolean(token),
@@ -70,6 +114,17 @@ function App() {
   const reachable = devices.filter(device => device.connectivity?.reachable).length
   const busy = submitting || Boolean(job)
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  useEffect(() => {
+    if (!available) {
+      if (!token) shownTourForToken.current = ''
+      return
+    }
+    if (shownTourForToken.current !== token) {
+      shownTourForToken.current = token
+      setWalk(undefined)
+      setTour(0)
+    }
+  }, [available, token])
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && available) {
@@ -132,10 +187,13 @@ function App() {
   <div className={'shell' + (collapsed ? ' collapsed' : '')}>
     <aside className="sidebar">
       <div className="brand"><span className="brand-icon"><Network size={20}/></span><span>Network<br/>Automation</span></div>
-      <nav aria-label="Main navigation">{navigation.map(([name, label, Icon]) => <button key={name}
-        title={label} aria-label={label} aria-current={page === name || page === 'Device' && name === 'Devices' ? 'page' : undefined}
-        className={page === name || page === 'Device' && name === 'Devices' ? 'active' : ''}
-        onClick={() => { navigate(name); if (name === 'Operations') setOperation(undefined); if (name === 'Automation') setWorkflow('') }}><Icon size={17}/><span>{label}</span></button>)}</nav>
+      <nav aria-label="Main navigation">{navGroups.map(group => <div className="nav-group" key={group.label}>
+        <span className="nav-group-label">{group.label}</span>
+        {group.items.map(([name, label, Icon]) => <button key={name}
+          title={label} aria-label={label} aria-current={page === name || page === 'Device' && name === 'Devices' ? 'page' : undefined}
+          className={page === name || page === 'Device' && name === 'Devices' ? 'active' : ''}
+          onClick={() => { navigate(name); if (name === 'Operations') setOperation(undefined); if (name === 'Automation') setWorkflow('') }}><Icon size={17}/><span>{label}</span></button>)}
+      </div>)}</nav>
       <div className="sidebar-bottom"><span className={'host-dot ' + (health.data?.status === 'ready' ? 'good' : '')}/><span>{health.data?.status === 'ready' ? 'Local API online' : health.isError ? 'Local API unavailable' : 'Checking local API'}</span></div>
       <button className="side-toggle" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
         setCollapsed(!collapsed); localStorage.setItem('netops-sidebar', !collapsed ? 'collapsed' : 'expanded')
@@ -161,7 +219,7 @@ function App() {
           </form>
         </section> : !data && dashboard.isError ? <Empty picture="connection-error" title="Console unavailable" detail={dashboard.error.message} action={<button onClick={() => { void dashboard.refetch(); void health.refetch() }}>Retry connection</button>}/> :
           !data ? <p role="status">Loading inventory…</p> : <>
-          <div className="heading"><div><h1>{title}</h1>{page === 'Overview' && <p>{linux ? 'Containerlab · Linux' : 'Cisco IOS lab'} <span className="quiet-dot">·</span> <code>{linux ? '172.31.56.0/24' : '192.168.56.0/24'}</code></p>}</div>
+          <div className="heading"><div><h1>{title}</h1>{page === 'Overview' ? <p className="page-subtitle">{linux ? 'Containerlab · Linux' : 'Cisco IOS lab'} <span className="quiet-dot">·</span> <code>{linux ? '172.31.56.0/24' : '192.168.56.0/24'}</code> <span className="quiet-dot">·</span> Check lab health, SSH status, and recent changes.</p> : pageDescriptions[page] ? <p className="page-subtitle">{pageDescriptions[page]}</p> : null}</div>
             <div className="toolbar heading-actions">
               {page === 'Overview' && <><button onClick={() => openOperation('create-loopback')}><span>Create resource</span></button><button className="primary" data-tour="connection-test" disabled={!names.length || busy} onClick={() => void run('/devices/test', names)}><Activity size={16}/> Test connections</button></>}
               {page === 'Topology' && <button onClick={() => { setWalk(3); setTour(undefined) }}>Topology guide</button>}
@@ -239,7 +297,7 @@ function App() {
             <div className="palette-results">{paletteEntries.length ? paletteEntries.map((entry, index) => <button key={entry.group + entry.label} className={cursor === index ? 'chosen' : ''}
               onClick={() => launch(entry.action)}><span>{entry.label}</span><small>{entry.group}</small></button>) : <p>No matching commands.</p>}</div>
           </DialogContent></Dialog>
-          <Tour index={walk} step={tour} navigate={navigate} setStep={startTour} dismiss={complete => {
+          <Tour index={walk} step={tour} currentPage={page} navigate={navigate} setStep={startTour} dismiss={complete => {
             if (tour !== undefined) { rememberTour(complete ? 'done' : tour); setResume(complete ? undefined : tour); setTour(undefined) }
             setWalk(undefined)
           }} test={() => { setTour(undefined); void run('/devices/test', names) }} reachable={reachable}/>
