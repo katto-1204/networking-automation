@@ -1,0 +1,25 @@
+name: netops
+mgmt:
+  network: netops-mgmt
+  ipv4-subnet: 172.31.56.0/24
+topology:
+  defaults:
+    kind: linux
+    image: netops-lab:1
+  nodes:
+    R1:
+      binds: ["./data/R1:/data"]
+      mgmt-ipv4: 172.31.56.21
+      ports: ["127.0.0.1:2221:22/tcp"]
+    R2:
+      binds: ["./data/R2:/data"]
+      mgmt-ipv4: 172.31.56.22
+      ports: ["127.0.0.1:2222:22/tcp"]
+    SW1:
+      binds: ["./data/SW1:/data"]
+      mgmt-ipv4: 172.31.56.23
+      ports: ["127.0.0.1:2223:22/tcp"]
+  links:
+    - endpoints: ["R1:eth1", "R2:eth1"]
+    - endpoints: ["R1:eth2", "SW1:eth1"]
+    - endpoints: ["R2:eth2", "SW1:eth2"]

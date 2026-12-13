@@ -4,7 +4,7 @@ import socket
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from inventory import load_inventory
+from inventory import load_inventory, LINUX
 
 
 def check(target):
@@ -17,7 +17,7 @@ def check(target):
 
 
 try:
-    checks = [("EVE-NG", "192.168.56.10", 443)]
+    checks = [] if LINUX else [("EVE-NG", "192.168.56.10", 443)]
     checks.extend((device.name, str(device.host), device.port) for device in load_inventory().values())
     with ThreadPoolExecutor(max_workers=5) as pool:
         for line in pool.map(check, checks):

@@ -41,3 +41,9 @@ The local API answered requests during the tests. A repeat VirtualBox inspection
 PASS. Ran scripts/test.ps1 -Browser after restarting the project services. 21 Python tests passed, along with lint, TypeScript, production build and 12 Edge tests. Added per-device key and credential readiness, authorization, the Overview port check, narrow workflow layout and progress checks. Browser tests cover real lab unavailability and isolated successful fixtures separately.
 
 BLOCKED. Five live Cisco tests were skipped. No real IOS changes, saves, backups or working EVE export are claimed.
+
+## Containerlab preparation
+
+Instructor approval for Containerlab was reported. The Linux alternative uses Netmiko with a restricted SSH endpoint, kernel IP forwarding, Linux bridge VLANs and persistent per-node JSON. Ubuntu WSL2 exposed CONFIG_BRIDGE, CONFIG_DUMMY, CONFIG_BRIDGE_VLAN_FILTERING and CONFIG_VLAN_8021Q. The verified official Containerlab 0.83.0 binary ran its version command. All three shell scripts passed bash syntax checks. The pinned package digest is recorded in containerlab/install.sh.
+
+Local regression results were 25 Python passes, nine live skips, 12 Edge passes on the existing profile, ESLint and a successful production build. No live Containerlab devices were deployed during these checks. See [the deployment guide](containerlab.md). Remaining steps include privileged setup approval, Docker installation, topology deployment, SSH and kernel state tests, live CRUD and evidence.

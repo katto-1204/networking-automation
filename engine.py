@@ -12,7 +12,8 @@ from netmiko import ConnectHandler, NetmikoAuthenticationException, NetmikoTimeo
 from pydantic import BaseModel, ConfigDict, Field
 
 from crud_operations import READS, Change, build_plan
-from inventory import ROOT, load_inventory
+from inventory import PROFILE, load_inventory
+import linux_lab
 from storage import STATE, now, put, records, save_backup
 
 REJECTED = re.compile(
@@ -25,7 +26,7 @@ SENSITIVE = re.compile(
     r"|^(\s*(?:password|secret|key|key-string|snmp-server community|snmp-server user|"
     r"crypto isakmp key|ip ospf authentication-key|ip ospf message-digest-key)\b).*$"
 )
-KNOWN_HOSTS = ROOT / "known_hosts"
+KNOWN_HOSTS = PROFILE / "known_hosts"
 
 
 class SetupRequired(ValueError):
@@ -71,7 +72,7 @@ def connect(device, timeout):
         raise SetupRequired("Configure the local inventory credentials first")
     if not KNOWN_HOSTS.is_file():
         raise SetupRequired("Pin the device's verified SSH host key in known_hosts first")
-    lock = FileLock(STATE / f"{device.host}.lock", timeout=60)
+    lock = FileLock(STATE / f"{device.host}-{device.port}.lock", timeout=60)
     with lock:
         session = ConnectHandler(
             device_type=device.device_type, host=str(device.host), port=device.port,
@@ -81,6 +82,9 @@ def connect(device, timeout):
             session_timeout=30,
         )
         try:
+            if device.device_type == "linux":
+                yield session
+                return
             session.enable()
             if not session.check_enable_mode():
                 raise ValueError("IOS enable mode could not be established")
@@ -154,80 +158,85 @@ def worker(device, action, resource=None, change=None, confirmed=None, job_id=No
     attempted = True
     try:
         with connect(device, settings().timeout) as session:
-            version = show(session, "show version")
-            validate_role(device, version)
-            result["timings"]["connection_ms"] = round((perf_counter() - started) * 1000)
-            stage = "execution"
-            if action == "test":
-                result["output"] = redact(version, secrets)
-                result["version"] = next((line.strip() for line in version.splitlines() if "Version " in line), "")
-            elif action == "read":
-                roles, command = READS[resource]
-                if device.role not in roles:
-                    raise ValueError("Read operation is unavailable for this device")
-                result["output"] = redact(show(session, command), secrets)
-            elif action == "backup":
-                result["backup"] = save_backup(device.name, current_config(session), "manual", job_id)
+            if device.device_type == "linux":
+                result["timings"]["connection_ms"] = round((perf_counter() - started) * 1000)
+                stage = "execution"
+                linux_lab.operate(session, device, action, resource, change, confirmed, job_id, result, identity(device))
             else:
-                before = current_config(session)
-                plan = build_plan(device, change, before)
-                if change.vlan:
-                    row, previous_output = vlan_table(session, change.vlan)
-                    validate_vlan(change, row)
+                version = show(session, "show version")
+                validate_role(device, version)
+                result["timings"]["connection_ms"] = round((perf_counter() - started) * 1000)
+                stage = "execution"
+                if action == "test":
+                    result["output"] = redact(version, secrets)
+                    result["version"] = next((line.strip() for line in version.splitlines() if "Version " in line), "")
+                elif action == "read":
+                    roles, command = READS[resource]
+                    if device.role not in roles:
+                        raise ValueError("Read operation is unavailable for this device")
+                    result["output"] = redact(show(session, command), secrets)
+                elif action == "backup":
+                    result["backup"] = save_backup(device.name, current_config(session), "manual", job_id)
                 else:
-                    row, previous_output = None, before
-                snapshot = digest(before + "\n" + repr(row))
-                result["commands"] = [redact(command, secrets) for command in plan.commands]
-                result["before"] = redact(previous_output, secrets)
-                if action == "preview":
-                    result["snapshot"] = snapshot
-                    result["identity"] = identity(device)
-                else:
-                    if confirmed != (identity(device), snapshot):
-                        raise ValueError("Device or configuration changed since preview. Preview again.")
-                    result["backup"] = save_backup(device.name, before, "pre-change", job_id)
-                    mark = perf_counter()
-                    result["execution"] = "started"
-                    try:
-                        output = session.send_config_set(plan.commands, read_timeout=35)
-                        result["output"] = redact(output, secrets)
-                        command_ok(output)
-                    except Exception:
-                        try:
-                            observed = vlan_table(session, change.vlan)[1] if change.vlan else current_config(session)
-                            result["after"] = redact(observed, secrets)
-                        except Exception:
-                            result["after"] = "The running state could not be read after the error."
-                        raise
-                    result["execution"] = "passed"
-                    result["timings"]["configure_ms"] = round((perf_counter() - mark) * 1000)
-                    stage = "verification"
-                    mark = perf_counter()
+                    before = current_config(session)
+                    plan = build_plan(device, change, before)
                     if change.vlan:
-                        row, after = vlan_table(session, change.vlan)
-                        verified = row is None if not plan.present else bool(row and row[0] == change.name)
+                        row, previous_output = vlan_table(session, change.vlan)
+                        validate_vlan(change, row)
                     else:
-                        after = current_config(session)
-                        verified = plan.matches(after)
-                    result["after"] = redact(after, secrets)
-                    result["timings"]["verify_ms"] = round((perf_counter() - mark) * 1000)
-                    if not verified:
-                        raise ValueError("Running state does not match the requested change")
-                    result["verification"] = "passed"
-                    stage = "save"
-                    mark = perf_counter()
-                    saved = command_ok(session.save_config())
-                    if not re.search(r"(?i)\[OK\]|successfully|copy complete", saved):
-                        raise ValueError("IOS did not confirm the save")
-                    result["save"] = "passed"
-                    result["timings"]["save_ms"] = round((perf_counter() - mark) * 1000)
-                    stage = "persistence"
-                    if plan.persistent:
-                        if not plan.matches(show(session, "show startup-config")):
-                            raise ValueError("Startup configuration does not match the requested change")
-                        result["persistence"] = "passed"
+                        row, previous_output = None, before
+                    snapshot = digest(before + "\n" + repr(row))
+                    result["commands"] = [redact(command, secrets) for command in plan.commands]
+                    result["before"] = redact(previous_output, secrets)
+                    if action == "preview":
+                        result["snapshot"] = snapshot
+                        result["identity"] = identity(device)
                     else:
-                        result["persistence"] = "requires reload verification (VLAN database)"
+                        if confirmed != (identity(device), snapshot):
+                            raise ValueError("Device or configuration changed since preview. Preview again.")
+                        result["backup"] = save_backup(device.name, before, "pre-change", job_id)
+                        mark = perf_counter()
+                        result["execution"] = "started"
+                        try:
+                            output = session.send_config_set(plan.commands, read_timeout=35)
+                            result["output"] = redact(output, secrets)
+                            command_ok(output)
+                        except Exception:
+                            try:
+                                observed = vlan_table(session, change.vlan)[1] if change.vlan else current_config(session)
+                                result["after"] = redact(observed, secrets)
+                            except Exception:
+                                result["after"] = "The running state could not be read after the error."
+                            raise
+                        result["execution"] = "passed"
+                        result["timings"]["configure_ms"] = round((perf_counter() - mark) * 1000)
+                        stage = "verification"
+                        mark = perf_counter()
+                        if change.vlan:
+                            row, after = vlan_table(session, change.vlan)
+                            verified = row is None if not plan.present else bool(row and row[0] == change.name)
+                        else:
+                            after = current_config(session)
+                            verified = plan.matches(after)
+                        result["after"] = redact(after, secrets)
+                        result["timings"]["verify_ms"] = round((perf_counter() - mark) * 1000)
+                        if not verified:
+                            raise ValueError("Running state does not match the requested change")
+                        result["verification"] = "passed"
+                        stage = "save"
+                        mark = perf_counter()
+                        saved = command_ok(session.save_config())
+                        if not re.search(r"(?i)\[OK\]|successfully|copy complete", saved):
+                            raise ValueError("IOS did not confirm the save")
+                        result["save"] = "passed"
+                        result["timings"]["save_ms"] = round((perf_counter() - mark) * 1000)
+                        stage = "persistence"
+                        if plan.persistent:
+                            if not plan.matches(show(session, "show startup-config")):
+                                raise ValueError("Startup configuration does not match the requested change")
+                            result["persistence"] = "passed"
+                        else:
+                            result["persistence"] = "requires reload verification (VLAN database)"
             result["execution"] = "passed"
             result["status"] = "passed"
     except (NetmikoTimeoutException, NetmikoAuthenticationException, Timeout, OSError, ValueError) as exc:
@@ -242,6 +251,8 @@ def worker(device, action, resource=None, change=None, confirmed=None, job_id=No
             detail = "Network or local storage operation failed"
         else:
             detail = redact(str(exc), secrets)
+        if device.device_type == "linux" and result["execution"] == "passed":
+            stage = next((k for k in ("verification", "save", "persistence") if result[k] != "passed"), stage)
         fail(result, stage, detail)
     except Exception as exc:
         fail(result, stage, f"Device operation interrupted ({type(exc).__name__})")

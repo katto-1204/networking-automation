@@ -53,3 +53,9 @@ Overview → Check lab setup checks the planned EVE management port and each inv
 BLOCKED. No VirtualBox guest was running. VirtualBox reported no nested hardware virtualization and 2,338 MiB of available RAM. C: had about 35 GiB free. The TEAM disk still had zero partitions. The accessible C: filename search found the EVE-NG Windows Client Pack and candidate lab. The student confirmed no known Cisco image access. No authorized IOSv or IOSvL2 disk is confirmed. A later Community ISO download was initiated. Check the local download status and checksum before use. See [handoff](HANDOFF.md) for platform approval and licensing requirements. All four planned ports were unavailable. No key entries were found for R1, R2 or SW1. No disk, boot or host security changes were made.
 
 Resume with the authorized image locations and a host that meets the lab requirements. Follow installation.md and the live test gate in test-results.md. Retain the actual exported UNL separately from the candidate.
+
+## Containerlab preparation
+
+Instructor approval for Containerlab was reported. The Linux alternative uses Netmiko with a restricted SSH endpoint, kernel IP forwarding, Linux bridge VLANs and persistent per-node JSON. Ubuntu WSL2 exposed CONFIG_BRIDGE, CONFIG_DUMMY, CONFIG_BRIDGE_VLAN_FILTERING and CONFIG_VLAN_8021Q. The verified official Containerlab 0.83.0 binary ran its version command. All three shell scripts passed bash syntax checks. The pinned package digest is recorded in containerlab/install.sh.
+
+Local regression results were 25 Python passes, nine live skips, 12 Edge passes on the existing profile, ESLint and a successful production build. No live Containerlab devices were deployed during these checks. See [the deployment guide](containerlab.md). Remaining steps include privileged setup approval, Docker installation, topology deployment, SSH and kernel state tests, live CRUD and evidence.

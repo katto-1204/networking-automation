@@ -30,7 +30,7 @@ export function Inventory({ devices, open, test, backup, refresh, busy }: {
   const clear = () => { setRole(''); setStatus(''); setFilter('') }
   function identity(device: Device) {
     return <button className="quiet equipment-label" onClick={() => open(device.name)}>
-      <Illustration name={device.role}/><span><b>{device.name}</b><small>{device.role === 'router' ? 'IOSv router' : 'IOSvL2 switch'}</small></span></button>
+      <Illustration name={device.role}/><span><b>{device.name}</b><small>{device.device_type === 'linux' ? 'Linux ' + device.role : device.role === 'router' ? 'IOSv router' : 'IOSvL2 switch'}</small></span></button>
   }
   const choose = (device: Device) => <input type="checkbox" aria-label={'Select ' + device.name} checked={selected.includes(device.name)} onChange={() => select(device.name)}/>
   return <div className="stack">
@@ -43,7 +43,7 @@ export function Inventory({ devices, open, test, backup, refresh, busy }: {
       <button className="icon-button" title="Refresh inventory" aria-label="Refresh inventory" onClick={refresh}><RefreshCw size={16}/></button>
       <button onClick={() => setInventoryHelp(!inventoryHelp)}>Inventory file</button>
     </div>
-    {inventoryHelp && <p className="padded card">Device entries are maintained in the local <code>devices.yaml</code>. Reload inventory after editing it. EVE-NG nodes are managed in EVE-NG.</p>}
+    {inventoryHelp && <p className="padded card">Device entries are maintained in the local <code>devices.yaml</code>. Reload inventory after editing it. Manage nodes on your lab platform.</p>}
     {targets.length > 0 && <div className="toolbar card padded"><b>{targets.length} selected</b><button disabled={busy} onClick={() => test(targets)}>Test selected</button><button disabled={busy} onClick={() => backup(targets)}>Back up selected</button><button className="quiet" onClick={() => setSelected([])}>Clear selection</button></div>}
     {!rows.length ? <Empty picture="empty-network" title="No matching devices" action={<button onClick={clear}>Clear filters</button>}/> :
       cards ? <div className="equipment-grid">{rows.map(d => <article className="card padded stack" key={d.name}>

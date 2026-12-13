@@ -8,9 +8,9 @@ const components = [
   ['Web interface', 'React renders inventory, workflows, and device job results.', 'Local browser ↔ Vite proxy'],
   ['FastAPI backend', 'Validates the operator key and submits approved operations.', 'HTTP on loopback'],
   ['Automation engine', 'Validates resources and coordinates concurrent SSH sessions.', 'Python worker pool'],
-  ['Netmiko / SSH', 'Connects to IOS using verified host keys and issues allowed commands.', 'SSH to the management subnet'],
-  ['EVE-NG Cloud0', 'Connects the Windows host to the lab management segment.', 'Host-only bridge'],
-  ['Cisco devices', 'Supply live interface, VLAN, routing, and configuration state.', 'R1, R2, SW1'],
+  ['Netmiko / SSH', 'Connects to devices using verified host keys and issues allowed commands.', 'SSH to the management subnet'],
+  ['Lab management network', 'Connects the Windows host to the lab management segment.', 'Host-only bridge'],
+  ['Network devices', 'Supply live interface, VLAN, routing, and configuration state.', 'R1, R2, SW1'],
 ]
 export default function Help({ navigate, start, walk, reached }: HelpProps) {
   const [search, setSearch] = useState('')

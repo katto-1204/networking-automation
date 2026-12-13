@@ -28,7 +28,7 @@ test('locks, displays inventory, and navigates all local screens', async ({ page
 })
 
 test('reports the actual missing host key without requesting a change', async ({ page }) => {
-  test.skip(existsSync('../known_hosts'), 'This case applies before the lab host keys are installed')
+  test.skip(existsSync('../.state/containerlab.active') || existsSync('../known_hosts'), 'This case applies before the lab host keys are installed')
   await page.goto('/')
   await page.getByLabel('Operator key').fill(readFileSync('../.api-token', 'utf8').trim())
   await page.getByRole('button', { name: 'Unlock', exact: true }).click()

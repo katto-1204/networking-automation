@@ -26,9 +26,11 @@ def inspect_lab(path):
     except Exception:
         # Paramiko may have loaded only some lines before a parse failure.
         keys = None
-    endpoints = [("192.168.56.10", 443)] + [(str(d.host), d.port) for d in devices]
+    linux = all(d.device_type == "linux" for d in devices)
+    endpoints = ([] if linux else [("192.168.56.10", 443)]) + [(str(d.host), d.port) for d in devices]
     with ThreadPoolExecutor(max_workers=5) as pool:
-        eve, *answers = pool.map(responds, endpoints)
+        answers = list(pool.map(responds, endpoints))
+        eve = False if linux else answers.pop(0)
     rows = []
     for device, answered in zip(devices, answers):
         host = str(device.host) if device.port == 22 else f"[{device.host}]:{device.port}"

@@ -1,5 +1,17 @@
 # Network Automation project handoff
 
+## Current direction · Containerlab approved
+
+The student confirmed instructor approval for Containerlab. The app now has an alternative Linux profile for two routers and a VLAN-aware bridge switch. See [deployment and demonstration](containerlab.md). Cisco media and EVE-NG are unnecessary for this route. The earlier EVE download stopped at a partial file and is not required. Ubuntu WSL2 is present. The Containerlab 0.83.0 Debian package downloaded and matched its published SHA-256 in work/. The extracted CLI returned its version. Docker installation and the three-node deployment still require privileged setup. No live Linux network result is claimed.
+
+### Prompt to continue
+
+Continue in outputs/network-automation. Read docs/containerlab.md first. The instructor approved Containerlab. Preserve the original Cisco profile. Confirm the student's explicit Ubuntu root install permission before running scripts/containerlab.ps1 -Install. Use the three-node Linux profile, real Netmiko SSH, isolated credentials and actual Linux kernel state. Inspect the kernel data links, verify SSH and backups, then run the opt-in tests/test_linux_live.py on unused lab resources. Fix deployment and application errors. Confirm running and startup values and capture real UI and CLI evidence. Do not assume grading approval for any vendor-specific deviation beyond Containerlab. Update the technical report, demonstration, handoff and sanitized ZIP. Preserve unrelated WSL data and avoid host boot, disk or security changes. Do not present fixture or unit results as live testing.
+
+## Historical Cisco route only
+
+The older instructions below apply only if the lecturer requires returning to Cisco. Do not repeat the earlier platform approval request for Containerlab.
+
 13 December 2026 · Windows · Networking 2
 
 **The local application works. A live Cisco lab and its demonstration are still required.**

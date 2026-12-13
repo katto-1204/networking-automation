@@ -48,7 +48,7 @@ test('topology selects equipment, saves a dragged layout, and exports a real SVG
   })
   expect(zoomContrast).toBe(true)
   await router.click()
-  await expect(page.getByRole('complementary', { name: 'Topology inspector' })).toContainText('192.168.56.21')
+  await expect(page.getByRole('complementary', { name: 'Topology inspector' })).toContainText(existsSync('../.state/containerlab.active') ? '127.0.0.1' : '192.168.56.21')
   await page.getByRole('button', { name: 'Close inspector' }).click()
   const box = await router.boundingBox()
   if (!box) throw new Error('R1 has no rendered position')
@@ -70,12 +70,12 @@ test('topology selects equipment, saves a dragged layout, and exports a real SVG
   const exported = await download
   expect(exported.suggestedFilename()).toBe('network-topology.svg')
   const target = await exported.path()
-  expect(readFileSync(target!, 'utf8')).toContain('192.168.56.21')
+  expect(readFileSync(target!, 'utf8')).toContain(existsSync('../.state/containerlab.active') ? '127.0.0.1' : '192.168.56.21')
   if (process.env.NETOPS_CAPTURE_EVIDENCE) await page.screenshot({ path: '../docs/redesign-topology.png' })
 })
 
 test('workflow validates, saves, reloads, and runs the real connectivity job', async ({ page }) => {
-  test.skip(existsSync('../known_hosts'), 'This test verifies the real missing host-key failure path.')
+  test.skip(existsSync('../.state/containerlab.active') || existsSync('../known_hosts'), 'This test verifies the real missing host-key failure path.')
   await unlock(page)
   await nav(page, 'Automation').click()
   await expect(page.getByRole('button', { name: 'Run workflow' })).toBeEnabled()
@@ -115,14 +115,14 @@ test('workflow library, inspector and dock fit a narrow screen', async ({ page }
 })
 
 test('refreshes live interfaces through the real API and opens the output error view', async ({ page }) => {
-  test.skip(existsSync('../known_hosts'), 'This test verifies the real missing host-key failure path.')
+  test.skip(existsSync('../.state/containerlab.active') || existsSync('../known_hosts'), 'This test verifies the real missing host-key failure path.')
   await unlock(page)
   await nav(page, 'Interfaces').click()
   await page.getByRole('button', { name: 'Refresh interfaces' }).click()
   await expect(page.getByLabel('Job progress')).toContainText('3 / 3 devices · failed')
   await page.getByRole('button', { name: 'Errors', exact: true }).click()
   await expect(page.getByLabel('Job progress')).toContainText('verified SSH host key')
-  await expect(page.getByText('No matching rows. Inspect the IOS job output for details.')).toBeVisible()
+  await expect(page.getByText('No matching rows. Inspect the device job output for details.')).toBeVisible()
 })
 
 test('isolated API fixture verifies command review, apply confirmation and separate save status', async ({ page }) => {
@@ -176,7 +176,7 @@ test('isolated backup fixture renders a sanitized diff and downloads its configu
 })
 
 test('workflow routes a real failed SSH job through the Failure branch', async ({ page }) => {
-  test.skip(existsSync('../known_hosts'), 'This case requires the absent host-key precondition.')
+  test.skip(existsSync('../.state/containerlab.active') || existsSync('../known_hosts'), 'This case requires the absent host-key precondition.')
   await unlock(page)
   await page.evaluate(() => {
     const definitions = [

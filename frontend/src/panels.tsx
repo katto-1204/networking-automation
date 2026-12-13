@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 export type Device = {
   name: string
   role: 'router' | 'switch'
+  device_type?: string
   host: string
   port: number
   management_interface: string
@@ -105,7 +106,7 @@ function Result({ name, result, preview }: { name: string; result: DeviceResult;
       <span>Execution <b>{result.execution}</b></span><span>Verification <b>{result.verification}</b></span>
       <span>Save <b>{result.save}</b></span><span>Persistence <b>{result.persistence}</b></span>
     </div>}
-    {result.output && <Output title="IOS output" body={result.output}/>}
+    {result.output && <Output title="Device output" body={result.output}/>}
     {result.before && <Output title="Before" body={result.before}/>}
     {result.after && <Output title="After" body={result.after}/>}
   </article>

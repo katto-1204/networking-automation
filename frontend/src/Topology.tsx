@@ -52,6 +52,13 @@ function links(devices: Device[], style: LineStyle): Link[] {
     sourceHandle: transit ? 'right' : undefined, targetHandle: transit ? 'left' : undefined,
     data: { from, to, kind, style },
   })
+  if (devices[0]?.device_type === 'linux') return [
+    edge('host','eve','Localhost','Ubuntu','WSL2 forwarding'),
+    edge('eve','cloud','Docker','netops-mgmt','Management bridge'),
+    ...devices.map(d => edge('cloud', d.name, String(d.port), 'eth0', 'Management SSH')),
+    edge('R1','R2','eth1','eth1','10.0.12.0/30',true),
+    edge('R1','SW1','eth2','eth1','10.0.23.0/24',true),
+    edge('R2','SW1','eth2','eth2','10.0.23.0/24',true)]
   const present = (name: string) => devices.some(d => d.name === name)
   return [
     edge('host', 'cloud', 'Host-only adapter', 'pnet0', 'Management bridge'),
@@ -68,9 +75,13 @@ type Props = { devices: Device[]; open: (name: string, view?: string) => void; c
 function Canvas({ devices, open, compact = false, test, backup, operation, busy }: Props) {
   const initial = useMemo(() => ({ ...defaults(devices), ...restore() }), [devices])
   const build = (positions: Record<string, Pos>, detail: boolean): MapNode[] => [
-    ...infrastructure.map(({ id, ...data }) => ({ id, position: positions[id] ?? fixed[id], type: 'equipment' as const, data: { ...data, detail } })),
+    ...(devices[0]?.device_type === 'linux' ? [
+      { ...infrastructure[0], address:'127.0.0.1' },
+      { id:'eve', title:'Containerlab', address:'Ubuntu · WSL2', role:'Container runtime', icon:'server-rack' },
+      { id:'cloud', title:'netops-mgmt', address:'172.31.56.0/24', role:'Management network', icon:'cloud' },
+    ] : infrastructure).map(({ id, ...data }) => ({ id, position: positions[id] ?? fixed[id], type: 'equipment' as const, data: { ...data, detail } })),
     ...devices.map(d => ({ id: d.name, position: positions[d.name] ?? { x: 0, y: 292 }, type: 'equipment' as const,
-      data: { title: d.name, address: d.host, icon: d.role, role: d.role, detail, device: d } })),
+      data: { title: d.name, address: d.device_type === 'linux' ? d.host + ':' + d.port : d.host, icon: d.role, role: d.role, detail, device: d } })),
   ]
   const [nodes, setNodes, onNodesChange] = useNodesState(build(initial, false))
   const [detail, setDetail] = useState(false)

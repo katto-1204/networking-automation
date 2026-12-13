@@ -6,9 +6,9 @@ from uuid import uuid4
 from sqlalchemy import Column, JSON, MetaData, String, Table, create_engine, select
 from sqlalchemy.dialects.sqlite import insert
 
-from inventory import ROOT
+from inventory import ROOT, LINUX
 
-STATE = ROOT / ".state"
+STATE = ROOT / ".state" / ("containerlab" if LINUX else ".")
 STATE.mkdir(exist_ok=True)
 DB = create_engine(f"sqlite:///{(STATE / 'metadata.sqlite3').as_posix()}", connect_args={"timeout": 15})
 SCHEMA = MetaData()

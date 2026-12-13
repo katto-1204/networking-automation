@@ -15,7 +15,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from crud_operations import Change, OPTIONS, READS
 from engine import KNOWN_HOSTS, Settings, batch, proofs, redact, settings, targets
-from inventory import ROOT, load_inventory
+from inventory import ROOT, PROFILE, LINUX, load_inventory
+import linux_lab
 from readiness import inspect_lab
 from storage import STATE, backup_text, diff, put, records
 
@@ -162,8 +163,8 @@ def test_devices(request: Selection):
 @secured.get("/catalog")
 def catalog():
     return {
-        "changes": {name: {"roles": roles, "fields": fields} for name, (roles, fields) in OPTIONS.items()},
-        "reads": {name: {"roles": roles, "command": cmd} for name, (roles, cmd) in READS.items()},
+        "changes": {name: {"roles": roles, "fields": fields} for name, (roles, fields) in OPTIONS.items() if not LINUX or name in linux_lab.CHANGES},
+        "reads": {name: {"roles": roles, "command": name if LINUX else cmd} for name, (roles, cmd) in READS.items() if not LINUX or name in linux_lab.READS},
     }
 
 
@@ -262,7 +263,7 @@ def dashboard():
 @secured.get("/settings")
 def get_settings():
     return dict(settings().model_dump(), backup_directory=str(STATE / "backups"),
-                ssh_keys_ready=KNOWN_HOSTS.is_file(), inventory=str(ROOT / "devices.yaml"))
+                ssh_keys_ready=KNOWN_HOSTS.is_file(), inventory=str(PROFILE / "devices.yaml"))
 
 
 @secured.put("/settings", response_model=Settings)

@@ -62,6 +62,7 @@ function App() {
   const config = useQuery({ queryKey: ['settings'], queryFn: ({ signal }) => request<Settings>('/settings', undefined, undefined, false, signal), enabled: available })
   const data = dashboard.data
   const devices = data?.devices ?? []
+  const linux = devices[0]?.device_type === "linux"
   const names = devices.map(device => device.name)
   const own = devices.find(device => device.name === selected?.name)
   const reachable = devices.filter(device => device.connectivity?.reachable).length
@@ -158,7 +159,7 @@ function App() {
           </form>
         </section> : !data && dashboard.isError ? <Empty picture="connection-error" title="Console unavailable" detail={dashboard.error.message} action={<button onClick={() => { void dashboard.refetch(); void health.refetch() }}>Retry connection</button>}/> :
           !data ? <p role="status">Loading inventory…</p> : <>
-          <div className="heading"><div><h1>{title}</h1>{page === 'Overview' && <p>Cisco IOS lab <span className="quiet-dot">·</span> <code>192.168.56.0/24</code></p>}</div>
+          <div className="heading"><div><h1>{title}</h1>{page === 'Overview' && <p>{linux ? 'Containerlab · Linux' : 'Cisco IOS lab'} <span className="quiet-dot">·</span> <code>{linux ? '172.31.56.0/24' : '192.168.56.0/24'}</code></p>}</div>
             <div className="toolbar heading-actions">
               {page === 'Overview' && <><button onClick={() => openOperation('create-loopback')}><span>Create resource</span></button><button className="primary" data-tour="connection-test" disabled={!names.length || busy} onClick={() => void run('/devices/test', names)}><Activity size={16}/> Test connections</button></>}
               {page === 'Topology' && <button onClick={() => { setWalk(3); setTour(undefined) }}>Topology guide</button>}
@@ -182,7 +183,7 @@ function App() {
                 <div className="section-header"><h2>Infrastructure</h2><Illustration name="infrastructure-isometric"/></div>
                 <dl><div><dt>Backend API</dt><dd className={health.data?.status === 'ready' ? 'good-text' : ''}>{health.data?.status === 'ready' ? 'Online' : health.isError ? 'Unavailable' : 'Unknown'}</dd></div>
                   <div><dt>Inventory</dt><dd>{devices.length} entries loaded</dd></div>
-                  <div><dt>EVE-NG · TCP 443</dt><dd>{report ? report.eve ? 'Port open' : 'No response' : 'Unchecked'}</dd></div>
+                  {linux ? <div><dt>Local SSH ports</dt><dd>{report ? report.devices.filter(d => d.answered).length + ' open' : 'Unchecked'}</dd></div> : <div><dt>EVE-NG · TCP 443</dt><dd>{report ? report.eve ? 'Port open' : 'No response' : 'Unchecked'}</dd></div>}
                   <div><dt>Device SSH</dt><dd>{reachable} verified reachable</dd></div>
                   <div><dt>Host keys</dt><dd>{config.data ? config.data.ssh_keys_ready ? 'File present' : 'Missing known_hosts' : 'Unknown'}</dd></div>
                   <div><dt>Backups</dt><dd>{data.backups.length ? new Date(data.backups[0].updated).toLocaleDateString() : 'None recorded'}</dd></div></dl>
@@ -192,7 +193,7 @@ function App() {
                   {report && <div role="status" className="stack" aria-label="Lab check results">
                     <small>Port check at {new Date(report.checked).toLocaleTimeString()} · No login attempted</small>
                     {report.devices.map(d => <div key={d.name}><b>{d.name}</b> · {d.answered ? 'Port open' : 'No response'} · {d.pinned === null ? 'Check key file' : d.pinned ? 'Key listed' : 'Key missing'}{!d.configured && ' · Credentials missing'}</div>)}
-                    <p>{report.devices.some(d => !d.answered) ? 'Start the lab nodes and check Cloud0, management addresses and SSH.' :
+                    <p>{report.devices.some(d => !d.answered) ? linux ? 'Start Containerlab and check WSL forwarding.' : 'Start the lab nodes and check Cloud0, management addresses and SSH.' :
                       report.devices.some(d => !d.configured) ? 'Set the device credentials in devices.yaml.' :
                       report.devices.some(d => !d.pinned) ? 'Compare each key with the device console before adding it to known_hosts.' :
                       'Run the SSH test to verify device identity and login.'}</p>

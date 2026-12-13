@@ -18,8 +18,8 @@ const icons = { start: Play, target: Server, test: Activity, backup: Archive, re
 const groups = [
   ['Flow', 'Start, branch, merge or finish', GitBranch, ['start','condition','merge','end']],
   ['Devices', 'Choose targets and test SSH', Server, ['target','test']],
-  ['Read state', 'Inspect live IOS configuration', FileSearch, ['read']],
-  ['Configure', 'Preview and apply IOS changes', Pencil, ['change']],
+  ['Read state', 'Inspect live device configuration', FileSearch, ['read']],
+  ['Configure', 'Preview and apply device changes', Pencil, ['change']],
   ['Backup', 'Save device configurations', Archive, ['backup']],
 ] as const
 
@@ -351,7 +351,7 @@ function Workspace({ request, devices, onDone, initialWorkflow }: Props) {
       </div>}
     </section>
     <Dialog open={showPlan} onOpenChange={setShowPlan}><DialogContent>
-      <DialogTitle>Workflow plan</DialogTitle><DialogDescription>Changes pause for an IOS command preview and your confirmation. Dependent steps wait for actual results.</DialogDescription>
+      <DialogTitle>Workflow plan</DialogTitle><DialogDescription>Changes pause for a device command preview and your confirmation. Dependent steps wait for actual results.</DialogDescription>
       <ol className="plan-list">{validation?.order.map(node => <li key={node.id}><b>{caption(node.data.kind, node.data.action)}</b> {(validation.previous.get(node.id) ?? []).join(', ')}
         {validation.problems[node.id] && <span className="error"> · {validation.problems[node.id]}</span>}</li>)}</ol>
       <button onClick={() => setShowPlan(false)}>Close</button>

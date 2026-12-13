@@ -17,7 +17,7 @@ export function DeviceDetail({ device, request, onDone, initialView = 'Overview'
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   const [change, setChange] = useState(false)
-  const tabs = ['Overview', 'Interfaces', device.role === 'router' ? 'Routing' : 'VLANs', 'Users', 'Configuration', 'Activity']
+  const tabs = ['Overview', 'Interfaces', device.role === 'router' ? 'Routing' : 'VLANs', ...(device.device_type === 'linux' ? [] : ['Users']), 'Configuration', 'Activity']
   const resource: Record<string, ResourceKind> = { Interfaces: 'interfaces', VLANs: 'vlans', Routing: 'routes' }
   const records = useQuery({ queryKey: ['activity'], queryFn: ({ signal }) => request<Job[]>('/operations', undefined, undefined, false, signal), enabled: tab === 'Activity' })
 
@@ -30,13 +30,13 @@ export function DeviceDetail({ device, request, onDone, initialView = 'Overview'
   }
   return <div className="stack">
     <div className="card padded device-hero"><Illustration name={device.role}/><div><h2>{device.name}</h2>
-      <p><code>{device.host}:{device.port}</code> · {device.role === 'router' ? 'IOSv router' : 'IOSvL2 switch'}</p>
+      <p><code>{device.host}:{device.port}</code> · {device.device_type === 'linux' ? 'Linux ' + device.role : device.role === 'router' ? 'IOSv router' : 'IOSvL2 switch'}</p>
       <div className="toolbar"><DeviceState device={device}/><small>{device.connectivity?.checked_at ? new Date(device.connectivity.checked_at).toLocaleString() : 'Awaiting SSH check'}</small></div></div>
       <div className="toolbar"><button disabled={busy} onClick={test}>Test SSH</button><button disabled={busy} onClick={backup}><Archive size={15}/> Back up</button></div></div>
     <nav className="toolbar device-tabs" aria-label="Device views">{tabs.map(name => <button key={name} className={tab === name ? 'chosen' : ''} aria-current={tab === name ? 'page' : undefined}
       onClick={() => { setTab(name); setError(''); setJob(undefined); setChange(false) }}>{name}</button>)}</nav>
     {tab === 'Overview' && <div className="card padded stack"><h2>Management</h2><div className="result-meta"><span>Interface <b>{device.management_interface}</b></span><span>SSH port <b>{device.port}</b></span>
-      <span>IOS version <b>{device.connectivity?.version || 'Unknown'}</b></span></div>
+      <span>OS version <b>{device.connectivity?.version || 'Unknown'}</b></span></div>
       <button onClick={() => setTab('Interfaces')}>Inspect live ports</button></div>}
     {resource[tab] && <Resources key={tab} kind={resource[tab]} devices={[device]} request={request} onDone={onDone} portOnly={tab === 'Interfaces'}/>}
     {tab === 'Configuration' && <div className="toolbar card padded">{['running', 'startup'].map(name => <button key={name} disabled={reading || !!job} onClick={() => void read(name)}>Read {name} configuration</button>)}</div>}
@@ -150,6 +150,6 @@ export function Preferences({ request, theme, switchTheme, restart }: { request:
           <label>Job polling interval in milliseconds<input name="refresh" type="number" min="750" max="10000" defaultValue={value.refresh} required/></label>
           <button className="primary" disabled={working}>Save settings</button>{message && <p role="status">{message}</p>}
         </form>}</section>
-    <section className="card padded stack"><h2>About</h2><p>Network Automation · Cisco IOS lab console. The FastAPI service is bound to this computer.</p></section>
+    <section className="card padded stack"><h2>About</h2><p>Network Automation · Netmiko lab console. The FastAPI service is bound to this computer.</p></section>
   </div>
 }

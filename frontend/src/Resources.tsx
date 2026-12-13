@@ -17,6 +17,16 @@ const routeNames: Record<string, string> = { S: 'Static', C: 'Connected', L: 'Lo
 
 export function parseOutput(kind: ResourceKind, device: string, output: string, descriptions = ''): Record<string, string>[] {
   const rows: Record<string, string>[] = []
+  if (/^[{[]/.test(output.trim())) {
+    const data = JSON.parse(output)
+    if (kind === 'routes') return data.map((r: Record<string,string>, i: number) => ({
+      id: device + i, device, network: r.dst, source: r.protocol ?? 'Static', nextHop: r.gateway ?? '', interface: r.dev ?? '', distance: String(r.metric ?? '') }))
+    if (kind === 'vlans') return Object.entries(data as Record<string,{name: string; ports: string[]}>).map(([vlan, r]) => ({
+      id: device + vlan, device, vlan, name: r.name, status: 'Configured', ports: r.ports.join(', ') }))
+    return Object.entries(data as Record<string,{address:string;enabled:boolean;link:boolean;description:string}>).map(([name, r]) => ({
+      id: device + name, device, interface: name, type: name.startsWith('eth') ? 'Ethernet' : name.startsWith('Vlan') ? 'VLAN' : name === 'br0' ? 'Bridge' : 'Loopback',
+      address:r.address, admin:r.enabled ? 'Enabled' : 'Down', protocol:r.link ? 'up' : 'down', description:r.description }))
+  }
   if (kind === 'interfaces') {
     const notes = new Map<string, string>()
     const shortName = (name: string) => name.replace(/^GigabitEthernet/, 'Gi').replace(/^Loopback/, 'Lo').replace(/^FastEthernet/, 'Fa').toLowerCase()
@@ -88,7 +98,7 @@ export default function Resources({ kind, devices, request, onDone, portOnly = f
       const result = await waitForJob<Job>(request, id, controller.signal)
       let descriptions: Record<string, string> = {}
       const successful = Object.entries(result.results).filter(([, item]) => item.status === 'passed')
-      if (kind === 'interfaces' && successful.length) {
+      if (kind === 'interfaces' && successful.length && devices[0]?.device_type !== 'linux') {
         try {
           const second = await request<{ id: string }>('/read', { devices: successful.map(([name]) => name), resource: 'descriptions' }, undefined, false, controller.signal)
           const notes = await waitForJob<Job>(request, second.id, controller.signal)
@@ -119,7 +129,7 @@ export default function Resources({ kind, devices, request, onDone, portOnly = f
         {kind === 'routes' && <select aria-label="Route type" value={routeType} onChange={e => setRouteType(e.target.value)}><option value="">All route types</option>
           {[...new Set(rows.map(row => row.source).filter(Boolean))].map(type => <option key={type}>{type}</option>)}</select>}</div>}
       {kind === 'interfaces' && portOnly && view.length ? <PortPanel rows={view}/> : rows !== undefined ?
-        <DataTable rows={view.map(r => ({ ...r, id: r.id }))} fields={meta.columns} empty="No matching rows. Inspect the IOS job output for details."/> :
+        <DataTable rows={view.map(r => ({ ...r, id: r.id }))} fields={meta.columns} empty="No matching rows. Inspect the device job output for details."/> :
         !loading && <Empty picture={kind === 'interfaces' ? 'ethernet-port' : 'network-topology'} title={'Read live ' + meta.label} detail="Select devices or use all compatible devices."/>}
     </section>
     {form && <Workbench key={kind + targets.join(',')} devices={eligible.filter(d => targets.includes(d.name))} request={request}

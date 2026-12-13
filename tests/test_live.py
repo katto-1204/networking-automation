@@ -4,7 +4,9 @@ from crud_operations import Change, OPTIONS, READS
 import engine
 from storage import backup_text
 
-pytestmark = pytest.mark.live
+from inventory import LINUX
+
+pytestmark = [pytest.mark.live, pytest.mark.skipif(LINUX, reason="Cisco profile only")]
 
 
 def check(report):
