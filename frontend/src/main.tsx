@@ -14,6 +14,7 @@ import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import './styles.css'
 import './workspace.css'
+import { Monitor } from './Monitor'
 
 const Topology = lazy(() => import('./Topology'))
 const Automation = lazy(() => import('./Automation'))
@@ -21,7 +22,8 @@ const Help = lazy(() => import('./Help'))
 const Resources = lazy(() => import('./Resources'))
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
 const navigation = [
-  ['Overview', 'Overview', House], ['Topology', 'Network Topology', Waypoints], ['Devices', 'Devices', Server],
+  ['Overview', 'Overview', House], ['Monitor', 'Live monitoring', Activity],
+  ['Topology', 'Network Topology', Waypoints], ['Devices', 'Devices', Server],
   ['Interfaces', 'Interfaces', Radio], ['VLANs', 'VLANs', Layers3], ['Routing', 'Routing', Route],
   ['Operations', 'Operations', Terminal], ['Automation', 'Automation', Workflow],
   ['Backups', 'Configuration Backups', Archive], ['Activity', 'Activity', Activity],
@@ -168,6 +170,7 @@ function App() {
           {(error || (dashboard.isError && !rejected)) && <p className="error" role="alert">{error || dashboard.error?.message}</p>}
           {job && <Console key={job} jobId={job} request={request} onClose={() => setJob(undefined)} onDone={refresh}/>}
           <Suspense fallback={<p role="status">Loading workspace…</p>}>
+          {page === 'Monitor' && (linux ? <Monitor request={request}/> : <p>Start the Containerlab profile for live monitoring.</p>)}
           {page === 'Overview' && <>
             <div className="overview-summary">{[
               ['Devices', devices.length], ['SSH reachable', reachable], ['SSH unreachable', devices.filter(d => d.connectivity?.reachable === false).length],

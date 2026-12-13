@@ -1,61 +1,49 @@
-# Automated Network Management
+# Automated Network Management with Containerlab and Netmiko
 
-Networking 2 technical report · 13 December 2026
+Networking 2 • Technical report • 13 December 2026
 
-## Objective
+## Objective and scope
 
-Implement a Python network management tool that performs Create, Read, Update, and Delete operations over SSH across multiple Cisco virtual devices. The target lab consists of two IOSv routers and an IOSvL2 switch connected to EVE-NG Cloud0 under Oracle VirtualBox.
+The application manages multiple network devices through Python and SSH. The instructor permitted the Containerlab alternative according to the student. Windows hosts the console, CLI and API. Ubuntu on WSL2 runs Docker and Containerlab 0.83.0. Two FRRouting 8.4.4 routers and a VLAN-aware Linux bridge implement the topology. This submission uses the Containerlab YAML and interface diagram in place of an EVE-NG export. The original Cisco profile remains separate.
 
-## Implementation
+## Architecture
 
-The CLI and FastAPI both call a Python automation engine based on Netmiko. A React and TypeScript console uses the same engine through the API. Python loads a validated YAML inventory. The local inventory stores credentials outside source code, and SSH sessions require pinned device host keys. Pydantic validates operation parameters and the device scope. On the access switch, management VLAN 100 is protected, and VLAN writes require transparent or off VTP mode.
+![Management network and data interfaces](../containerlab/topology.svg)
 
-| Category | Supported actions |
-| --- | --- |
-| Create | Addressed loopbacks, named VLANs, static routes, OSPF network statements, and dedicated local administrators |
-| Read | Interface status and descriptions, routes, VLANs, IOS version and uptime, SSH, OSPF, users, running/startup configuration, and timestamped backups |
-| Update | Interface address and subnet mask, description, administrative state, VLAN name, and OSPF interface cost |
-| Delete | Loopbacks, unprotected VLANs, lab static routes, lab OSPF network statements, and dedicated non-protected local users |
+Each router forwards IPv4 traffic. Their direct interfaces eth1 use 10.0.12.1 and 10.0.12.2 on a /30. Both eth2 interfaces use the 10.0.23.0/24 segment through SW1. OpenSSH listens on each container. Windows connects through localhost ports 2221, 2222 and 2223. The deployment generates per-node credentials and obtains public keys through local provisioning. The CLI and FastAPI read the same external inventory. Secrets, local databases, generated keys and backups are excluded from the source archive.
 
-For a mutation the engine previews commands against current configuration. At execution it checks the running state again, takes a backup, runs send_config_set, and checks both IOS command errors and observed state. It calls save_config only after verification and inspects startup-config when IOS renders the affected resource there. A failed save or a partially applied command sequence is visible in the result. Backups use device-specific paths, SHA-256 integrity checks, and a redacted browser view.
+The Python engine fans work out to a bounded thread pool and serializes changes to each device. Netmiko's Linux driver connects to a restricted command interface. Reads use send_command. Mutations use send_config_set with structured requests. The node validates each request and invokes Linux iproute2, bridge or FRRouting vtysh. Only listed resources are available. No shell command supplied through a web form is executed directly.
 
-ThreadPoolExecutor allows separate device sessions to run concurrently. Same-device work is serialized with a host-keyed lock. FastAPI records per-device outcomes and timing fields in SQLite and uses polling to report progress. The application retrieves network resources from IOS.
+## Configuration and persistence
 
-## Topology
+The operator sees commands before approving a change. The application checks the inventory identity and configuration digest to detect drift, creates a timestamped pre-change backup, applies the requested operation, reads observed state, then saves and checks the startup files. FRR runs write memory. The Linux node writes its managed state as JSON and restores it during initialization. An independent comparison checks the stored files. The persistence result in the UI represents this readback. A controlled restart with a temporary change still present has not been tested.
 
-The [planned topology](../eve-ng/topology.svg) uses Cloud0 for Windows-to-device SSH. A separate 10.0.12.0/30 segment connects the two routers. The remaining links are reserved for VLAN demonstrations. Static management addresses are .21, .22, and .23 on 192.168.56.0/24. They avoid the host's observed DHCP pool beginning at .101. [IP and interface table](network-configuration.md)
+| Category | Live exercise |
+|---|---|
+| Create | Two router loopbacks, switch VLAN, static route and OSPF statement |
+| Read | Device interfaces, routes, VLANs, neighbors, running state, startup state and backups |
+| Update | Change descriptions, disable and enable loopbacks, rename VLAN |
+| Delete | Remove OSPF advertisement, loopbacks, static route and VLAN |
 
-## Evidence and blockers
+## Routing verification
 
-Backend tests cover inventory, command generation, protection, verification before save, concurrency, backup integrity, and HTTP validation. Browser checks use the running local API and frontend. Live cases stay separately gated. [Verification record](test-results.md)
+The two OSPF routers use area 0, a point-to-point link with matching timers and unique IDs. Only eth1 forms an adjacency. Passive loopback advertisements provide independent reachability tests. Direct and switched pings each returned two of two packets. A ping sourced from 10.255.0.1 to 10.255.0.2 returned all three packets. In the live test, R1 created Loopback893 and advertised 10.10.89.31/32. R2 installed that prefix. The test withdrew it, waited for removal and removed the test interface. The 10.255.0.1/32 baseline remained available.
 
-The host diagnostics and lab connection probes returned the following results.
+Observed FRR console excerpt on R2
 
-    Processor supports HW virtualization: yes
-    Processor supports nested HW virtualization: no
-    Memory available: 1926 MByte
+    Neighbor ID     Pri State   Address      Interface
+    10.255.0.1        1 Full/-  10.0.12.1    eth1:10.0.12.2
 
-    EVE-NG 192.168.56.10:443 TCP unavailable
-    R1 192.168.56.21:22 TCP unavailable
-    R2 192.168.56.22:22 TCP unavailable
-    SW1 192.168.56.23:22 TCP unavailable
+Observed R2 kernel route
 
-The host has insufficient available storage and RAM for the requested VM configuration. The only EVE-related installer located was the Windows client bundle. The EVE-NG CE installer and Cisco images authorized for EVE-NG use were unavailable. The candidate lab file and baseline configurations await import and console validation. This run produced no Cisco console results, live performance measurements, or EVE-NG export.
+    10.255.0.1 nhid 20 via 10.0.12.1 dev eth1 proto ospf metric 20
 
-## Conclusion
+## Monitoring and challenges
 
-The software can be used to prepare the demonstration on a suitable lab host. Full acceptance requires a working VirtualBox EVE-NG lab, successful device boot and SSH checks, Cisco CRUD and save evidence, a verified topology export, and a timed live demonstration.
+The Live monitoring page requests new data every five seconds while open. It stores up to 24 readings per node in API memory. CPU is the change in cgroup usage divided by elapsed time, expressed as a percentage of one core. Memory comes from the container cgroup. Interface flags distinguish administrative state from carrier. OSPF data comes from FRR JSON. Slow SSH or a busy host can delay samples.
 
-## Latest lab check, 13 December 2026
+VirtualBox lacked nested virtualization, prompting the approved platform change. Docker lost data links after WSL went idle. The launcher now keeps Ubuntu open and restores missing virtual cables. An echoed SSH command and trailing prompt initially caused false failure reports after commands had taken effect. The parser now reads the structured response, and the operator can compare the observed configuration with a backup before retrying.
 
-Overview → Check lab setup checks the planned EVE management port and each inventory SSH port without logging in. It checks each host entry in known_hosts separately. A listed key still needs identity verification during SSH login. After the ports respond and the verified keys are installed, use Test connections.
+[Measured job results](live-evidence.md) · [Live dashboard](monitor-live.png) · [Demonstration](DEFENSE.md) · [Topology YAML](../containerlab/network.clab.yml)
 
-BLOCKED. No VirtualBox guest was running. VirtualBox reported no nested hardware virtualization and 2,338 MiB of available RAM. C: had about 35 GiB free. The TEAM disk still had zero partitions. The accessible C: filename search found the EVE-NG Windows Client Pack and candidate lab. The student confirmed no known Cisco image access. No authorized IOSv or IOSvL2 disk is confirmed. A later Community ISO download was initiated. Check the local download status and checksum before use. See [handoff](HANDOFF.md) for platform approval and licensing requirements. All four planned ports were unavailable. No key entries were found for R1, R2 or SW1. No disk, boot or host security changes were made.
-
-Resume with the authorized image locations and a host that meets the lab requirements. Follow installation.md and the live test gate in test-results.md. Retain the actual exported UNL separately from the candidate.
-
-## Containerlab preparation
-
-Instructor approval for Containerlab was reported. The Linux alternative uses Netmiko with a restricted SSH endpoint, kernel IP forwarding, Linux bridge VLANs and persistent per-node JSON. Ubuntu WSL2 exposed CONFIG_BRIDGE, CONFIG_DUMMY, CONFIG_BRIDGE_VLAN_FILTERING and CONFIG_VLAN_8021Q. The verified official Containerlab 0.83.0 binary ran its version command. All three shell scripts passed bash syntax checks. The pinned package digest is recorded in containerlab/install.sh.
-
-Local regression results were 25 Python passes, nine live skips, 12 Edge passes on the existing profile, ESLint and a successful production build. No live Containerlab devices were deployed during these checks. See [the deployment guide](containerlab.md). Remaining steps include privileged setup approval, Docker installation, topology deployment, SSH and kernel state tests, live CRUD and evidence.
+Technical references include [Containerlab on WSL](https://containerlab.dev/windows/), [Linux containers](https://containerlab.dev/manual/kinds/linux/) and [FRRouting OSPF](https://docs.frrouting.org/en/latest/ospfd.html).

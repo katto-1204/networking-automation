@@ -9,6 +9,9 @@ import shlex
 import socket
 import subprocess
 import sys
+if __name__ == "__main__":
+    sys.path.insert(0, "/opt")
+    import routing
 
 NAME = Path("/data/name").read_text().strip()
 SW = NAME == "SW1"
@@ -26,9 +29,9 @@ def state():
         interfaces[name] = dict(address=next((f"{a['local']}/{a['prefixlen']}" for a in row.get("addr_info", [])
                                               if a["family"] == "inet"), ""),
                                 enabled="UP" in row["flags"], link="LOWER_UP" in row["flags"],
-                                description=row.get("ifalias", ""))
+                                description=Path("/sys/class/net", name, "ifalias").read_text().strip())
     routes = {r["dst"]: r["gateway"] for r in json.loads(run("ip", "-j", "-4", "route"))
-              if r.get("gateway") and r.get("dev") == "eth1"}
+              if r.get("gateway") and r.get("dev") == "eth1" and r.get("protocol", "boot") == "boot"}
     vlans = {}
     if SW:
         for port in json.loads(run("bridge", "-j", "vlan", "show")):
@@ -37,6 +40,7 @@ def state():
                 entry = vlans.setdefault(tag, dict(name=interfaces.get("Vlan"+tag, {}).get("description", ""), ports=[]))
                 entry["ports"].append(port["ifname"])
     return dict(node=NAME, interfaces=interfaces, routes=routes, vlans=vlans,
+                frr="" if SW else routing.cli("show running-config"),
                 forwarding=Path("/proc/sys/net/ipv4/ip_forward").read_text().strip() == "1")
 
 
@@ -118,6 +122,7 @@ def init():
         Path("/proc/sys/net/ipv4/ip_forward").write_text("1")
         for dev, addr in [("eth1", "10.0.12."+NAME[-1]+"/30"), ("eth2", "10.0.23."+NAME[-1]+"/24")]:
             run("ip", "address", "replace", addr, "dev", dev)
+        routing.start()
     if FILE.exists():
         saved = json.loads(FILE.read_text())
         for dev, row in saved["interfaces"].items():
@@ -137,6 +142,8 @@ def init():
 
 
 def save():
+    if not SW:
+        routing.persist()
     tmp = FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state(), sort_keys=True))
     os.replace(tmp, FILE)
@@ -144,10 +151,17 @@ def save():
 
 
 def handle(line):
+    if line == "monitor":
+        return dict(stats=routing.stats(), interfaces=state()["interfaces"], ospf=None if SW else routing.ospf())
+    if line == "ospf" and not SW:
+        return routing.ospf()
     if line == "version":
         return dict(node=NAME, version="Linux " + platform.release(), hostname=socket.gethostname())
     if line == "startup":
-        return json.loads(FILE.read_text())
+        stored = json.loads(FILE.read_text())
+        if not SW:
+            stored["frr"] = routing.SAVED.read_text()
+        return stored
     if line == "save":
         return save()
     if line == "uptime":
@@ -158,6 +172,13 @@ def handle(line):
         return state()
     verb, raw = line.split(" ", 1)
     change = json.loads(raw)
+    if not SW and change["operation"] in ("create-ospf-network", "delete-ospf-network", "update-ospf-cost"):
+        commands = routing.plan(change)
+        if verb == "preview":
+            return ["configure terminal", *commands, "end", "write memory"]
+        if verb == "apply":
+            routing.cli("configure terminal", *commands, "end")
+            return "applied"
     if verb == "preview":
         return [shlex.join(args) for args in plan(change, state())]
     if verb == "apply":
@@ -172,7 +193,7 @@ if __name__ == "__main__":
     else:
         while True:
             try:
-                line = input(NAME + "# ").strip()
+                line = input(NAME + "$ ").strip()
                 if line == "exit":
                     break
                 if line:

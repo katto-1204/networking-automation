@@ -1,19 +1,24 @@
 """Netmiko transport for the Containerlab Linux profile."""
 import json
+import re
 from hashlib import sha256
 
 from crud_operations import OPTIONS
 from storage import save_backup
 
-CHANGES = {"create-loopback", "delete-loopback", "create-route", "delete-route",
+CHANGES = {"create-ospf-network", "delete-ospf-network", "update-ospf-cost", "create-loopback", "delete-loopback", "create-route", "delete-route",
            "update-description", "update-state", "update-address", "create-vlan", "update-vlan", "delete-vlan"}
-READS = {"interfaces", "descriptions", "routes", "vlans", "running", "startup", "version", "uptime"}
+READS = {"ospf", "interfaces", "descriptions", "routes", "vlans", "running", "startup", "version", "uptime"}
 
 
 def query(session, line):
-    output = session.send_command(line, read_timeout=15, cmd_verify=False)
+    if line.startswith("apply "):
+        output = session.send_config_set([line], enter_config_mode=False, exit_config_mode=False,
+                                         strip_prompt=True, strip_command=True, read_timeout=15)
+    else:
+        output = session.send_command(line, read_timeout=15, cmd_verify=False)
     try:
-        reply = json.loads(output.strip())
+        reply, = [json.loads(row) for row in output.splitlines() if row.startswith(("{\"data\":", "{\"error\":"))]
     except ValueError:
         raise ValueError("Linux device returned an invalid response") from None
     if "error" in reply:
@@ -27,6 +32,11 @@ def encode(data):
 
 def matches(c, state):
     op = c.operation
+    if op == "update-ospf-cost":
+        return bool(re.search(rf"(?m)^interface eth1\n(?: .+\n)*? ip ospf cost {c.cost}$", state["frr"]))
+    if op in {"create-ospf-network", "delete-ospf-network"}:
+        found = f"network {c.prefix} area " in state["frr"]
+        return found == (op == "create-ospf-network")
     if c.vlan:
         row = state["vlans"].get(str(c.vlan))
         return row is None and f"Vlan{c.vlan}" not in state["interfaces"] if op == "delete-vlan" else bool(row and row["name"] == c.name)
@@ -54,7 +64,7 @@ def operate(session, device, action, resource, change, confirmed, job_id, result
         result["output"] = encode(version)
         return
     if action == "read":
-        if resource not in READS or (resource == "routes" and device.role != "router") or (resource == "vlans" and device.role != "switch"):
+        if resource not in READS or (resource in {"routes","ospf"} and device.role != "router") or (resource == "vlans" and device.role != "switch"):
             raise ValueError("Unsupported Linux read")
         if resource in {"interfaces", "descriptions", "vlans"}:
             state = query(session, "running")

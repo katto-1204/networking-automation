@@ -6,8 +6,13 @@ from uuid import uuid4
 
 from crud_operations import Change, OPTIONS, READS
 from engine import batch, proofs, targets
-from inventory import load_inventory
+from inventory import load_inventory, LINUX
 from storage import put, records
+
+if LINUX:
+    import linux_lab
+    OPTIONS = {name: value for name, value in OPTIONS.items() if name in linux_lab.CHANGES}
+    READS = {name: value for name, value in READS.items() if name in linux_lab.READS}
 
 
 def print_json(value):
@@ -107,7 +112,7 @@ def menu():
 
 
 def parse():
-    parser = argparse.ArgumentParser(description="Operate the host-only Cisco lab over SSH")
+    parser = argparse.ArgumentParser(description="Operate the selected network lab over SSH")
     sub = parser.add_subparsers(dest="action")
     devices = sub.add_parser("devices")
     device_sub = devices.add_subparsers(dest="verb", required=True)

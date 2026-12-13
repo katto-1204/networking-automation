@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="680" viewBox="0 0 1100 680">
+<title>Containerlab network and interface mapping</title>
+<rect width="1100" height="680" rx="24" fill="#0b0e12"/>
+<g font-family="Segoe UI,sans-serif" fill="#f5f6f7" text-anchor="middle" font-size="18">
+<text x="550" y="49" font-size="27" font-weight="700">Network Automation · Containerlab</text>
+<text x="550" y="85" fill="#bdc9d7">Windows · Netmiko → Ubuntu WSL2 → Docker · netops-mgmt 172.31.56.0/24</text>
+<g fill="none" stroke-width="3" stroke="#81b6fc" stroke-dasharray="7 6"><path d="M205 190V122H895V190M550 122V490"/></g>
+<g stroke-width="4" stroke="#bef264" fill="none"><path d="M360 242H740M205 315V550H390M895 315V550H710"/></g>
+<g fill="#181e26" stroke="#435260" stroke-width="2">
+<rect x="50" y="190" width="310" height="125" rx="13"/><rect x="740" y="190" width="310" height="125" rx="13"/>
+<rect x="390" y="490" width="320" height="125" rx="13"/>
+<rect x="380" y="182" width="340" height="50" rx="8"/><rect x="410" y="264" width="280" height="45" rx="8"/>
+</g>
+<g fill="#9fc9ff"><text x="205" y="164">eth0 · .21 · SSH 2221</text><text x="895" y="164">eth0 · .22 · SSH 2222</text><text x="680" y="468">eth0 · .23 · SSH 2223</text></g>
+<g font-weight="700" font-size="23"><text x="205" y="224">R1 · FRRouting</text><text x="895" y="224">R2 · FRRouting</text><text x="550" y="526">SW1 · Linux bridge</text></g>
+<text x="205" y="261">eth1 · 10.0.12.1/30</text><text x="895" y="261">eth1 · 10.0.12.2/30</text>
+<text x="205" y="291">lo · 10.255.0.1/32</text><text x="895" y="291">lo · 10.255.0.2/32</text>
+<text x="550" y="214" fill="#bef264">OSPF area 0 · point-to-point</text>
+<text x="550" y="293">eth1 ↔ eth1</text>
+<text x="328" y="381">eth2 · 10.0.23.1/24</text><text x="772" y="381">eth2 · 10.0.23.2/24</text>
+<text x="550" y="561">eth1 ← br0 → eth2</text><text x="550" y="591">VLAN filtering enabled</text>
+<text x="550" y="652" fill="#bdc9d7">Blue dashed lines · management via localhost ports     /     Green lines · container data links</text>
+</g></svg>

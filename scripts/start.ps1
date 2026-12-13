@@ -8,7 +8,14 @@ $front = Join-Path $root 'frontend'
 if (-not (Test-Path $python) -or -not (Test-Path (Join-Path $front 'node_modules\vite\bin\vite.js'))) {
     throw 'Run scripts\setup.ps1 first.'
 }
-if (Test-Path $marker) { throw 'Use scripts\stop.ps1 before starting again.' }
+if (Test-Path $marker) {
+    foreach ($entry in @(Get-Content -Raw -LiteralPath $marker | ConvertFrom-Json)) {
+        $p = Get-Process -Id $entry.Id -ErrorAction SilentlyContinue
+        if ($p -and $p.ProcessName -eq $entry.Name -and $p.StartTime.ToUniversalTime().Ticks.ToString() -eq $entry.Started) {
+            throw 'Use scripts\stop.ps1 before starting again.'
+        }
+    }
+}
 function Find-LocalPort([int] $Port, [int] $Excluded = 0) {
     for ($limit = 0; $limit -lt 30; $limit++) {
         $chosen = $Port + $limit
@@ -31,6 +38,15 @@ New-Item -ItemType Directory -Path $state -Force | Out-Null
 $started = @()
 $previous = $env:NETOPS_BACKEND
 try {
+    if (Test-Path (Join-Path $state 'containerlab.active')) {
+        $keeper = Start-Process -FilePath wsl.exe -ArgumentList @('-d','Ubuntu','--','sleep','infinity') -WindowStyle Hidden -PassThru
+        $started += $keeper
+        Push-Location $root
+        try {
+            wsl.exe -d Ubuntu -u root -- bash containerlab/resume.sh
+            if ($LASTEXITCODE) { throw 'Lab startup failed. Check the project containers in Ubuntu.' }
+        } finally { Pop-Location }
+    }
     $apiArguments = @{
         FilePath = $python; WorkingDirectory = $root; WindowStyle = 'Hidden'; PassThru = $true
         ArgumentList = @('-m','uvicorn','api:app','--host','127.0.0.1','--port',$BackendPort)

@@ -1,6 +1,12 @@
 # Automated Network Management
 
-Current route · [Containerlab with Netmiko](docs/containerlab.md). Linux device profile prepared. Deployment and live verification pending. The Cisco setup below remains available as a separate profile.
+**Start here** · [Run the current lab and rehearse the defense](docs/DEFENSE.md)
+
+This is the approved Containerlab profile. The instructor-facing materials are the [technical report](docs/technical-report.md), [live results](docs/live-evidence.md), [topology diagram](containerlab/topology.svg), [lab YAML](containerlab/network.clab.yml), [deployment guide](docs/containerlab.md) and [handoff](docs/HANDOFF.md).
+
+On a fresh Windows machine, install Python 3.12 and Node, configure WSL2 Ubuntu with systemd, run scripts/setup.ps1 and then scripts/containerlab.ps1 -Install. The latter installs packages as Ubuntu root. Use scripts/start.ps1 to start the app. On this configured PC only the start command is needed. Generated secrets remain local.
+
+## Legacy Cisco profile reference
 
 Networking 2 project for a host-only Cisco lab in EVE-NG. The Python CLI and local web console use the same Netmiko automation engine. Inventory lives in an external YAML file. SQLite stores job metadata, connectivity history, settings, and backup indexes. IOS supplies the network state.
 

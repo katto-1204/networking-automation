@@ -10,7 +10,7 @@ cd "$lab"
 systemctl start docker
 cp "$src/network.clab.yml" .
 mkdir -p image
-cp "$src"/{Dockerfile,node.py,boot.sh} image/
+cp "$src"/{Dockerfile,node.py,routing.py,boot.sh} image/
 docker build -t netops-lab:1 image
 for node in R1 R2 SW1; do
     mkdir -p "data/$node"
@@ -23,6 +23,7 @@ if ! docker inspect clab-netops-R1 >/dev/null 2>&1; then
     containerlab deploy -t network.clab.yml
 else
     docker start clab-netops-R1 clab-netops-R2 clab-netops-SW1
+    bash "$src/links.sh"
 fi
 python3 - "$state" <<'PY'
 from pathlib import Path

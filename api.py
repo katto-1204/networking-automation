@@ -141,6 +141,14 @@ def submit(devices, action, resource=None, change=None, confirmed=None):
 active = set()
 
 
+@secured.get("/monitor")
+def monitor():
+    if not LINUX:
+        raise HTTPException(409, "Activate the Containerlab profile for live monitoring")
+    from monitor import snapshot
+    return snapshot()
+
+
 @secured.get("/devices")
 def devices():
     cache = {item["id"]: item for item in records("connectivity") if item.get("verified")}

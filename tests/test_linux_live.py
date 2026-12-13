@@ -66,3 +66,37 @@ def test_linux_route():
         assert any(row["dst"] == args["prefix"] for row in json.loads(rows["R1"]["output"]))
     finally:
         mutate(router, "delete-route", **args)
+
+
+def test_ospf_advertisement_and_withdrawal():
+    from time import sleep, monotonic
+    r1, r2 = engine.targets(["R1", "R2"])
+    prefix = "10.10.89.31/32"
+    def observe(device):
+        row = checked([device], "read", resource="ospf")["results"][device.name]
+        data = json.loads(row["output"])
+        assert any(peer["state"].startswith("Full") for peers in data["neighbors"]["neighbors"].values() for peer in peers)
+        return data["routes"]
+
+    def wait_for_route(expected):
+        deadline = monotonic() + 45
+        while monotonic() < deadline:
+            routes = observe(r2)
+            if any(r.get("installed") for r in routes.get(prefix, [])) == expected:
+                return
+            sleep(1)
+        pytest.fail(f"OSPF route presence failed to converge to {expected}")
+
+    assert any(r.get("installed") for r in observe(r1)["10.255.0.2/32"])
+    assert any(r.get("installed") for r in observe(r2)["10.255.0.1/32"])
+    assert prefix not in observe(r2)
+    mutate([r1], "create-loopback", interface="Loopback893", address=prefix)
+    try:
+        mutate([r1], "create-ospf-network", prefix=prefix, process=1, area=0)
+        try:
+            wait_for_route(True)
+        finally:
+            mutate([r1], "delete-ospf-network", prefix=prefix, process=1, area=0)
+        wait_for_route(False)
+    finally:
+        mutate([r1], "delete-loopback", interface="Loopback893")

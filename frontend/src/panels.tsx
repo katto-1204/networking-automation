@@ -257,6 +257,9 @@ export function Workbench({ devices, request, onDone, focused = false, allowedAc
           <label>Action<select value={operation} onChange={event => { setAction(event.target.value); reset() }}>
             {!options.length && <option value="">No compatible action</option>}
             {options.map(([name]) => <option key={name} value={name}>{name.replaceAll('-', ' ')}</option>)}</select></label>
+          {devices[0]?.device_type === 'linux' && operation?.includes('ospf') && category !== 'read' &&
+            <small>{operation === 'update-ospf-cost' ? 'Use eth1 for the router transit link. The baseline cost is 10.' :
+            'Use process 1 and area 0. Advertise an existing lab loopback, for example 10.10.22.21/32 on R1.'}</small>}
           <div className="form-grid">{fields.map(field => field === 'address' && selected.length > 1
             ? selected.map(name => <label key={name}>IPv4 address / prefix for {name}
               <input {...register('address_' + name)} required placeholder={examples.address}/>

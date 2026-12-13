@@ -5,6 +5,7 @@ mgmt:
 topology:
   defaults:
     kind: linux
+    memory: 256MB
     image: netops-lab:1
   nodes:
     R1:
