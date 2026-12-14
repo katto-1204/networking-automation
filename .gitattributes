@@ -1,2 +1,7 @@
 *.sh text eol=lf
 Dockerfile text eol=lf
+
+# Exclude static presentation decks and frontend UI from GitHub language stats
+presentation/** linguist-documentation
+*.html linguist-detectable=false
+frontend/** linguist-detectable=false
